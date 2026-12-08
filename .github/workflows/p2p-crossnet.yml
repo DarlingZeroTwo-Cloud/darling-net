@@ -1,0 +1,58 @@
+name: Cross-network P2P Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      hub_url:
+        description: '信令 Hub 地址（需本 runner 可达，如 wss://home.darling02.de5.net/signal）'
+        required: true
+      room:
+        description: '房间 ID'
+        required: true
+        default: 'crossnet'
+      token:
+        description: '房间 Token（可选）'
+        required: false
+        default: ''
+      timeout:
+        description: '各阶段超时'
+        required: false
+        default: '60s'
+
+jobs:
+  crossnet-p2p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: Build client
+        run: go build -o darling-cli ./client-cli
+
+      - name: Show runner network (确认公网出站)
+        run: |
+          echo "== 本 runner 公网出口 =="
+          curl -s -m 10 https://api.ipify.org || true
+          echo
+          echo "== IPv6? =="
+          curl -s -m 10 -6 https://api64.ipify.org || echo "(无 IPv6)"
+
+      - name: Write config
+        run: |
+          cat > config.json <<EOF
+          {
+            "hub": "${{ inputs.hub_url }}",
+            "room": "${{ inputs.room }}",
+            "token": "${{ inputs.token }}",
+            "name": "github-runner"
+          }
+          EOF
+          cat config.json
+
+      - name: Run cross-network P2P test
+        run: ./darling-cli p2ptest -c config.json -timeout ${{ inputs.timeout }}

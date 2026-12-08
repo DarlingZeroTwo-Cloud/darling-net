@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"darling-net/internal/config"
 	"darling-net/internal/discover"
@@ -32,6 +33,8 @@ func main() {
 		err = cmdStatus(args)
 	case "peers":
 		err = cmdPeers(args)
+	case "p2ptest":
+		err = cmdP2PTest(args)
 	case "version":
 		fmt.Println("darling-net client v0.0.1 (M5)")
 	default:
@@ -52,6 +55,7 @@ func usage() {
   darling-cli down   [-c 配置文件]        断开
   darling-cli status [-c 配置文件]        查看状态
   darling-cli peers  [-c 配置文件]        查看对端列表
+  darling-cli p2ptest [-c 配置文件] [-timeout 30s]  跨网 P2P 实测
   darling-cli version                     版本`)
 }
 
@@ -167,4 +171,20 @@ func cmdPeers(args []string) error {
 	}
 	n.Down()
 	return nil
+}
+
+// cmdP2PTest 跨网 P2P 实测：连 Hub、交换候选、UDP 打洞、建隧道、互发帧。
+func cmdP2PTest(args []string) error {
+	fs := flag.NewFlagSet("p2ptest", flag.ContinueOnError)
+	cfgPath := fs.String("c", defaultConfigPath, "配置文件路径")
+	timeout := fs.Duration("timeout", 30*time.Second, "各阶段超时")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		return fmt.Errorf("加载配置失败（可先运行 init）: %w", err)
+	}
+	fmt.Printf("跨网 P2P 实测  hub=%s room=%s name=%s\n", cfg.Hub, cfg.Room, cfg.Name)
+	return runP2PTest(cfg, *timeout)
 }

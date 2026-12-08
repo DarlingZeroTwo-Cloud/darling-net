@@ -164,6 +164,9 @@ func (c *Client) SendCandidates(toID string, cands []Candidate) error {
 // SelfID 返回自身成员 ID。
 func (c *Client) SelfID() string { return c.selfID }
 
+// CandChan 返回收到对端候选地址的 channel。
+func (c *Client) CandChan() <-chan CandMsg { return c.candCh }
+
 // Peers 返回当前成员快照。
 func (c *Client) Peers() []PeerInfo {
 	c.mu.Lock()

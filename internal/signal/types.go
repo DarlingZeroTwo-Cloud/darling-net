@@ -1,5 +1,7 @@
 package signal
 
+import "fmt"
+
 // 信令消息类型常量。
 const (
 	TypeJoin        = "join"        // 客户端 -> Hub：加入房间
@@ -37,4 +39,9 @@ type Candidate struct {
 	IP    string `json:"ip"`
 	Port  int    `json:"port"`
 	Proto string `json:"proto"` // "udp" 或 "tcp"
+}
+
+// String 返回 "ip:port/proto" 形式。
+func (c Candidate) String() string {
+	return fmt.Sprintf("%s:%d/%s", c.IP, c.Port, c.Proto)
 }
