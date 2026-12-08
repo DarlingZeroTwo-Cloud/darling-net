@@ -152,15 +152,28 @@ func (t *Tunnel) recvLoop() {
 	}
 }
 
-// markPeerSeen 标记已收到对端包，并锁定实际源地址（NAT 映射后）。
+// markPeerSeen 标记已收到对端包。首次收到时锁定对端地址并判定建立；
+// 建立后冻结 remote（不再随后续包的源地址变化，避免 WARP/NAT 内部地址干扰数据路由）。
 func (t *Tunnel) markPeerSeen(from *net.UDPAddr) {
 	t.mu.Lock()
 	t.peerSee = true
-	if from != nil {
+	est := t.isEstablished()
+	// 未建立时才用对端源地址更新 remote；建立后冻结，保证数据走打通的路径
+	if !est && from != nil {
 		t.remote = from
 	}
 	t.mu.Unlock()
 	t.once.Do(func() { close(t.established) })
+}
+
+// isEstablished 非阻塞检查是否已建立（调用方需持有 t.mu）。
+func (t *Tunnel) isEstablished() bool {
+	select {
+	case <-t.established:
+		return true
+	default:
+		return false
+	}
 }
 
 // Established 返回隧道是否已建立（非阻塞）。
