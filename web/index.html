@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DarlingNet 控制台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+<style>
+  /* Material Design 3 基线色板 */
+  :root{
+    --md-primary:#6750A4; --md-on-primary:#FFFFFF;
+    --md-primary-container:#EADDFF; --md-on-primary-container:#21005D;
+    --md-secondary-container:#E8DEF8;
+    --md-surface:#FEF7FF; --md-surface-variant:#E7E0EC;
+    --md-on-surface:#1C1B1F; --md-on-surface-variant:#49454F;
+    --md-outline:#79747E; --md-outline-variant:#CAC4D0;
+    --md-error:#B3261E; --md-error-container:#F9DEDC;
+    --md-success:#1B6E3D; --md-success-container:#C9F2D4;
+    --md-bg:#F4F1F8;
+    --md-shape-l:28px; --md-shape-m:16px; --md-shape-s:8px;
+    --md-elev-1:0 1px 3px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.08);
+    --md-elev-2:0 3px 6px rgba(0,0,0,.14),0 2px 4px rgba(0,0,0,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Roboto,"Microsoft YaHei",sans-serif;background:var(--md-bg);
+       color:var(--md-on-surface);min-height:100vh}
+  .material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;
+       vertical-align:middle;font-size:22px}
+
+  /* 顶栏 */
+  .topbar{background:var(--md-primary);color:var(--md-on-primary);
+       padding:18px 28px;display:flex;align-items:center;gap:14px;
+       box-shadow:var(--md-elev-2);position:sticky;top:0;z-index:10}
+  .topbar h1{font-size:22px;font-weight:500;letter-spacing:.3px}
+  .topbar .logo{font-size:28px}
+  .topbar .spacer{flex:1}
+  .refresh-btn{background:var(--md-on-primary);color:var(--md-primary);
+       border:none;border-radius:var(--md-shape-s);padding:9px 16px;
+       font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .refresh-btn:hover{opacity:.92}
+
+  .container{max-width:1100px;margin:28px auto;padding:0 20px}
+
+  /* 统计卡片 */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:28px}
+  .stat{background:var(--md-surface);border-radius:var(--md-shape-m);padding:20px 22px;
+       box-shadow:var(--md-elev-1);display:flex;align-items:center;gap:16px}
+  .stat .icon{background:var(--md-primary-container);color:var(--md-on-primary-container);
+       border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+  .stat .label{font-size:13px;color:var(--md-on-surface-variant)}
+  .stat .value{font-size:26px;font-weight:700}
+
+  /* 房间卡片 */
+  .section-title{font-size:18px;font-weight:500;margin:8px 0 16px;color:var(--md-on-surface)}
+  .room{background:var(--md-surface);border-radius:var(--md-shape-m);padding:20px 22px;
+       box-shadow:var(--md-elev-1);margin-bottom:18px}
+  .room-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .room-head .material-symbols-outlined{color:var(--md-primary)}
+  .room-head h3{font-size:16px;font-weight:500}
+  .chip{background:var(--md-secondary-container);color:var(--md-on-primary-container);
+       border-radius:var(--md-shape-s);padding:3px 10px;font-size:12px;font-weight:500}
+
+  /* 成员列表 */
+  .member{display:flex;align-items:center;gap:14px;padding:12px 0;
+       border-bottom:1px solid var(--md-outline-variant)}
+  .member:last-child{border-bottom:none}
+  .avatar{background:var(--md-primary);color:var(--md-on-primary);border-radius:50%;
+       width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+       font-weight:500;font-size:15px}
+  .member .info{flex:1}
+  .member .name{font-weight:500}
+  .member .id{font-size:12px;color:var(--md-on-surface-variant)}
+  .online{color:var(--md-success);font-size:13px;display:flex;align-items:center;gap:4px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--md-success)}
+
+  .empty{background:var(--md-surface);border-radius:var(--md-shape-m);padding:40px;
+       text-align:center;color:var(--md-on-surface-variant);box-shadow:var(--md-elev-1)}
+  .empty .material-symbols-outlined{font-size:48px;color:var(--md-outline)}
+  .last-update{font-size:12px;color:var(--md-on-surface-variant);margin:0 0 18px 4px}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <span class="material-symbols-outlined logo">hub</span>
+    <h1>DarlingNet 控制台</h1>
+    <span class="spacer"></span>
+    <button class="refresh-btn" onclick="load()">
+      <span class="material-symbols-outlined" style="font-size:18px">refresh</span>刷新
+    </button>
+  </div>
+
+  <div class="container">
+    <div class="stats">
+      <div class="stat">
+        <div class="icon"><span class="material-symbols-outlined">dns</span></div>
+        <div><div class="label">房间数</div><div class="value" id="rooms">0</div></div>
+      </div>
+      <div class="stat">
+        <div class="icon"><span class="material-symbols-outlined">group</span></div>
+        <div><div class="label">在线成员</div><div class="value" id="members">0</div></div>
+      </div>
+      <div class="stat">
+        <div class="icon"><span class="material-symbols-outlined">bolt</span></div>
+        <div><div class="label">服务状态</div><div class="value" style="font-size:16px;color:var(--md-success)">运行中</div></div>
+      </div>
+    </div>
+
+    <div class="section-title">组网房间</div>
+    <div class="last-update" id="updated">—</div>
+    <div id="roomList"></div>
+  </div>
+
+<script>
+async function load(){
+  try{
+    const res = await fetch('/api/status');
+    const data = await res.json();
+    const rooms = data.rooms || [];
+    let members = 0;
+    rooms.forEach(r => members += (r.members||[]).length);
+    document.getElementById('rooms').textContent = rooms.length;
+    document.getElementById('members').textContent = members;
+    document.getElementById('updated').textContent = '更新于 ' + new Date().toLocaleTimeString();
+
+    const list = document.getElementById('roomList');
+    if(rooms.length === 0){
+      list.innerHTML = `<div class="empty">
+        <span class="material-symbols-outlined">lan</span>
+        <div style="margin-top:8px">暂无活跃的组网房间</div>
+        <div style="font-size:13px;margin-top:4px">当有客户端连接信令服务器时会显示在这里</div></div>`;
+      return;
+    }
+    list.innerHTML = rooms.map(r => `
+      <div class="room">
+        <div class="room-head">
+          <span class="material-symbols-outlined">lan</span>
+          <h3>${r.id}</h3>
+          <span class="chip">${(r.members||[]).length} 成员</span>
+        </div>
+        ${(r.members||[]).map(m => `
+          <div class="member">
+            <div class="avatar">${(m.name||'?').charAt(0).toUpperCase()}</div>
+            <div class="info">
+              <div class="name">${m.name || '(未命名)'}</div>
+              <div class="id">ID: ${m.id}</div>
+            </div>
+            <div class="online"><span class="dot"></span>在线</div>
+          </div>`).join('')}
+      </div>`).join('');
+  }catch(e){
+    document.getElementById('roomList').innerHTML =
+      `<div class="empty"><span class="material-symbols-outlined" style="color:var(--md-error)">error</span>
+       <div style="margin-top:8px">加载失败：${e}</div></div>`;
+  }
+}
+load();
+setInterval(load, 5000); // 每 5 秒自动刷新
+</script>
+</body>
+</html>

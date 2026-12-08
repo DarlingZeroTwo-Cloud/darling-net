@@ -1,0 +1,22 @@
+name: darling_dashboard
+description: DarlingNet 桌面客户端 —— 组网状态、流量与设置。
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Material 3 图标与组件内置；HTTP 用于与本机 darling-net 守护进程通信
+  http: ^1.2.0
+  shared_preferences: ^2.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
