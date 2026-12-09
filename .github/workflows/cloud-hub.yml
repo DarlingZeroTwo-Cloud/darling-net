@@ -1,0 +1,137 @@
+name: Cloud Hub (公网接入点)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cloud-hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Build hub + client
+        run: |
+          go build -o hub/hub ./hub
+          go build -o client-cli/darling-cli ./client-cli
+          echo "hub size: $(stat -c%s hub/hub) bytes"
+          echo "cli size: $(stat -c%s client-cli/darling-cli) bytes"
+
+      - name: Start Hub on :8080
+        run: |
+          nohup ./hub/hub -addr ":8080" > hub.log 2>&1 &
+          sleep 2
+          echo "=== Hub log ==="
+          cat hub.log
+          # 验证监听
+          ss -tlnp | grep 8080
+
+      - name: Cloud server self-connects to local Hub (第一对端)
+        run: |
+          cat > server.json <<'EOF'
+          {"hub":"ws://127.0.0.1:8080/signal","room":"darling-cloud","token":"","name":"cloud-server"}
+          EOF
+          nohup ./client-cli/darling-cli serve -c server.json --api-port 8091 > server.log 2>&1 &
+          sleep 4
+          echo "=== Server log ==="
+          cat server.log
+
+      - name: Create public tunnel (cloudflared)
+        id: tunnel
+        run: |
+          # 下载 cloudflared
+          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O cloudflared
+          chmod +x cloudflared
+          echo "cloudflared size: $(stat -c%s cloudflared) bytes"
+
+          # 启动快速隧道 → localhost:8080
+          nohup ./cloudflared tunnel --url http://localhost:8080 --no-autoupdate > tunnel.log 2>&1 &
+
+          # 等待 URL 出现 (最多 60 秒)
+          URL=""
+          for i in $(seq 1 30); do
+            URL=$(grep -oP 'https://[a-z0-9][-a-z0-9]*\.trycloudflare\.com' tunnel.log | head -1)
+            if [ -n "$URL" ]; then
+              break
+            fi
+            sleep 2
+          done
+
+          if [ -z "$URL" ]; then
+            echo "ERROR: Tunnel URL not found"
+            cat tunnel.log
+            exit 1
+          fi
+
+          echo "url=$URL" >> $GITHUB_OUTPUT
+          echo "Tunnel URL: $URL"
+
+          # 验证隧道可达
+          sleep 5
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$URL/" 2>/dev/null || echo "000")
+          echo "HTTP check: $HTTP_CODE (200=OK, 502=starting up)"
+
+      - name: Print connection info
+        run: |
+          URL="${{ steps.tunnel.outputs.url }}"
+          WS_URL="wss://${URL#https://}/signal"
+          echo "================================================"
+          echo "  DarlingNet Cloud Hub Ready"
+          echo "================================================"
+          echo ""
+          echo "  Website URL:   $URL"
+          echo "  Hub WebSocket: $WS_URL"
+          echo "  Room ID:       darling-cloud"
+          echo ""
+          echo "  Windows Dashboard Config:"
+          echo "    信令地址 (Hub): $WS_URL"
+          echo "    房间 ID:        darling-cloud"
+          echo "    设备名称:       (你的设备名)"
+          echo ""
+          echo "  Test Website:   $URL"
+          echo "================================================"
+
+      - name: Keep alive + periodic status
+        run: |
+          URL="${{ steps.tunnel.outputs.url }}"
+          WS_URL="wss://${URL#https://}/signal"
+
+          echo "Cloud Hub is running..."
+          echo "Website: $URL"
+          echo "WebSocket: $WS_URL"
+          echo "Room: darling-cloud"
+          echo ""
+
+          while true; do
+            echo "================================================"
+            echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') ==="
+            echo "================================================"
+            echo "URL:  $URL"
+            echo "WS:   $WS_URL"
+            echo "Room: darling-cloud"
+            echo ""
+
+            echo "--- Hub peers ---"
+            curl -s http://127.0.0.1:8080/admin/peers 2>/dev/null | head -20
+            echo ""
+            echo "--- Hub rooms ---"
+            curl -s http://127.0.0.1:8080/admin/rooms 2>/dev/null | head -10
+            echo ""
+            echo "--- Server log (last 5 lines) ---"
+            tail -5 server.log 2>/dev/null
+            echo ""
+            echo "--- Tunnel errors (count) ---"
+            grep -c "ERR" tunnel.log 2>/dev/null || echo "0"
+            echo ""
+            echo "--- Process check ---"
+            ps aux | grep -E "(hub|darling-cli|cloudflared)" | grep -v grep | awk '{print $11, $12, $13}'
+            echo ""
+            echo "================================================"
+            echo ""
+
+            sleep 300
+          done

@@ -107,12 +107,55 @@
       </div>
     </div>
 
+    <div class="section-title">连接信息</div>
+    <div class="room" style="margin-bottom:28px">
+      <div class="room-head">
+        <span class="material-symbols-outlined">link</span>
+        <h3>把下面的信息填入 DarlingNet 客户端即可加入组网</h3>
+      </div>
+      <div class="member" style="border-bottom:1px solid var(--md-outline-variant)">
+        <div class="avatar"><span class="material-symbols-outlined" style="font-size:20px">api</span></div>
+        <div class="info">
+          <div class="name">信令地址 (Hub)</div>
+          <div class="id" id="wsUrl" style="font-size:14px;word-break:break-all;color:var(--md-primary);font-weight:500">—</div>
+        </div>
+        <button class="refresh-btn" onclick="copyText('wsUrl')" style="background:var(--md-primary-container);color:var(--md-on-primary-container)">复制</button>
+      </div>
+      <div class="member">
+        <div class="avatar"><span class="material-symbols-outlined" style="font-size:20px">meeting_room</span></div>
+        <div class="info">
+          <div class="name">房间 ID</div>
+          <div class="id" id="roomId" style="font-size:14px;color:var(--md-primary);font-weight:500">—</div>
+        </div>
+        <button class="refresh-btn" onclick="copyText('roomId')" style="background:var(--md-primary-container);color:var(--md-on-primary-container)">复制</button>
+      </div>
+    </div>
+
     <div class="section-title">组网房间</div>
     <div class="last-update" id="updated">—</div>
     <div id="roomList"></div>
   </div>
 
 <script>
+// 根据当前页面地址推导信令 WebSocket 地址
+(function(){
+  var ws;
+  if(location.protocol === 'https:'){ ws = 'wss://' + location.host + '/signal'; }
+  else if(location.hostname === 'localhost' || location.hostname === '127.0.0.1'){ ws = 'ws://' + location.host + '/signal'; }
+  else { ws = 'ws://' + location.host + '/signal'; }
+  document.getElementById('wsUrl').textContent = ws;
+  document.getElementById('roomId').textContent = 'darling-cloud';
+})();
+function copyText(id){
+  var t = document.getElementById(id).textContent;
+  if(navigator.clipboard){ navigator.clipboard.writeText(t); }
+  else {
+    var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+  }
+  var btn=event.target.closest('button'); var old=btn.textContent;
+  btn.textContent='已复制'; setTimeout(function(){btn.textContent=old;},1500);
+}
 async function load(){
   try{
     const res = await fetch('/api/status');
