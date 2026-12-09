@@ -7,6 +7,8 @@ jobs:
   cloud-hub:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -83,6 +85,23 @@ jobs:
           echo ""
           echo "  Test Website:   $URL"
           echo "================================================"
+
+      - name: Publish URL to repo (run 中即可通过 API 读取)
+        run: |
+          URL="${{ steps.tunnel.outputs.url }}"
+          WS_URL="wss://${URL#https://}/signal"
+          cat > TUNNEL_URL.txt <<EOF
+          website=$URL
+          websocket=$WS_URL
+          room=darling-cloud
+          updated=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+          EOF
+          git config user.email "action@github.com"
+          git config user.name "github-actions"
+          git add TUNNEL_URL.txt
+          git commit -m "ci: publish cloud tunnel url [skip ci]"
+          git push origin HEAD:main
+          echo "URL published to TUNNEL_URL.txt"
 
       - name: Keep alive + periodic status
         run: |
