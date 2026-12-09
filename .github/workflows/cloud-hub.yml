@@ -40,23 +40,15 @@ jobs:
           echo "=== Server log ==="
           cat server.log
 
-      - name: Create public tunnel (localhost.run, 国内可达)
+      - name: Create public tunnel (localtunnel, 国内可达)
         id: tunnel
         run: |
-          mkdir -p ~/.ssh
-          [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -q
-          ssh-keyscan -H localhost.run >> ~/.ssh/known_hosts 2>/dev/null
+          # GitHub runner 自带 Node, 用 npx localtunnel (无需 authtoken)
+          nohup npx -y localtunnel --port 8080 > tunnel.log 2>&1 &
 
-          # -tt 强制分配 PTY, 确保欢迎横幅和 URL 被写入日志
-          nohup ssh -tt -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
-            -i ~/.ssh/id_ed25519 -R 80:localhost:8080 \
-            nokey@localhost.run > tunnel.log 2>&1 &
-
-          # 等待 URL (最多 120 秒, 免费档对数据中心 IP 可能限流)
           URL=""
-          for i in $(seq 1 60); do
-            URL=$(grep -oP 'https://[a-z0-9-]+\.app\.lhr\.life' tunnel.log | head -1)
+          for i in $(seq 1 45); do
+            URL=$(grep -oP 'https://[a-z0-9-]+\.loca\.lt' tunnel.log | head -1)
             if [ -n "$URL" ]; then
               break
             fi
@@ -64,17 +56,13 @@ jobs:
           done
 
           if [ -z "$URL" ]; then
-            echo "ERROR: Tunnel URL not found, full tunnel.log:"
-            cat tunnel.log
-            exit 1
+            echo "ERROR: Tunnel URL not found"; cat tunnel.log; exit 1
           fi
 
           echo "url=$URL" >> $GITHUB_OUTPUT
           echo "Tunnel URL: $URL"
-
-          sleep 5
-          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$URL/" 2>/dev/null || echo "000")
-          echo "HTTP check: $HTTP_CODE (200=OK)"
+          sleep 3
+          curl -s -o /dev/null -w "HTTP check: %{http_code}\n" "$URL/"
 
       - name: Print connection info
         run: |
