@@ -40,21 +40,24 @@ jobs:
           echo "=== Server log ==="
           cat server.log
 
-      - name: Create public tunnel (cloudflared)
+      - name: Create public tunnel (localhost.run, 国内可达)
         id: tunnel
         run: |
-          # 下载 cloudflared
-          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O cloudflared
-          chmod +x cloudflared
-          echo "cloudflared size: $(stat -c%s cloudflared) bytes"
+          # localhost.run: 通过 SSH 反向隧道把本机 8080 暴露到公网
+          # 生成一次性 SSH key 供匿名隧道使用
+          mkdir -p ~/.ssh
+          [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -q
+          ssh-keyscan -H localhost.run >> ~/.ssh/known_hosts 2>/dev/null
 
-          # 启动快速隧道 → localhost:8080
-          nohup ./cloudflared tunnel --url http://localhost:8080 --no-autoupdate > tunnel.log 2>&1 &
+          # 建立反向隧道: 本地 8080 -> 公网 https URL
+          nohup ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -i ~/.ssh/id_ed25519 -R 80:localhost:8080 \
+            nokey@localhost.run > tunnel.log 2>&1 &
 
           # 等待 URL 出现 (最多 60 秒)
           URL=""
           for i in $(seq 1 30); do
-            URL=$(grep -oP 'https://[a-z0-9][-a-z0-9]*\.trycloudflare\.com' tunnel.log | head -1)
+            URL=$(grep -oP 'https://[a-z0-9-]+\.lhr\.life' tunnel.log | head -1)
             if [ -n "$URL" ]; then
               break
             fi
