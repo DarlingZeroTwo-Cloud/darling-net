@@ -43,21 +43,20 @@ jobs:
       - name: Create public tunnel (localhost.run, 国内可达)
         id: tunnel
         run: |
-          # localhost.run: 通过 SSH 反向隧道把本机 8080 暴露到公网
-          # 生成一次性 SSH key 供匿名隧道使用
           mkdir -p ~/.ssh
           [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -q
           ssh-keyscan -H localhost.run >> ~/.ssh/known_hosts 2>/dev/null
 
-          # 建立反向隧道: 本地 8080 -> 公网 https URL
-          nohup ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+          # -tt 强制分配 PTY, 确保欢迎横幅和 URL 被写入日志
+          nohup ssh -tt -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
             -i ~/.ssh/id_ed25519 -R 80:localhost:8080 \
             nokey@localhost.run > tunnel.log 2>&1 &
 
-          # 等待 URL 出现 (最多 60 秒)
+          # 等待 URL (最多 120 秒, 免费档对数据中心 IP 可能限流)
           URL=""
-          for i in $(seq 1 30); do
-            URL=$(grep -oP 'https://[a-z0-9-]+\.lhr\.life' tunnel.log | head -1)
+          for i in $(seq 1 60); do
+            URL=$(grep -oP 'https://[a-z0-9-]+\.app\.lhr\.life' tunnel.log | head -1)
             if [ -n "$URL" ]; then
               break
             fi
@@ -65,7 +64,7 @@ jobs:
           done
 
           if [ -z "$URL" ]; then
-            echo "ERROR: Tunnel URL not found"
+            echo "ERROR: Tunnel URL not found, full tunnel.log:"
             cat tunnel.log
             exit 1
           fi
@@ -73,10 +72,9 @@ jobs:
           echo "url=$URL" >> $GITHUB_OUTPUT
           echo "Tunnel URL: $URL"
 
-          # 验证隧道可达
           sleep 5
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$URL/" 2>/dev/null || echo "000")
-          echo "HTTP check: $HTTP_CODE (200=OK, 502=starting up)"
+          echo "HTTP check: $HTTP_CODE (200=OK)"
 
       - name: Print connection info
         run: |
