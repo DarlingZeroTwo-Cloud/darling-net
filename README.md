@@ -16,7 +16,7 @@
 ```
 
 - **控制服务**：`worker/` — 账号、网络、邀请码、设备与流量统计
-- **数据通道**：`easytier-core` — 全协议虚拟网卡，自动经中继互联
+- **数据通道**：内置虚拟网卡引擎 — 全协议，自动经中继互联
 - **守护进程**：`daemon/daemon.py` — 完全无 UI，登录后自动连接并保活，掉线自愈
 
 ## 部署控制服务
@@ -76,5 +76,5 @@ curl -fsSL https://net.darling02.de5.net/install-android.sh | bash
 
 虚拟网卡需要 `CAP_NET_ADMIN`：
 ```bash
-sudo setcap 'cap_net_admin,cap_net_raw+ep' ./easytier-core
+sudo setcap 'cap_net_admin,cap_net_raw+ep' ./engine-core
 ```
