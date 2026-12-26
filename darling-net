@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# darling-net Tailscale-equivalent headless client
+set -e
+exec /usr/bin/python3 "$(dirname "$(readlink -f "$0")")/darling_net_ctl.py" "$@"
