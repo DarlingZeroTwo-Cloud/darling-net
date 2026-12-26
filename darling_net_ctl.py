@@ -32,7 +32,7 @@ TASK = "darling-net"
 
 def _svc(action):
     """Cross-platform headless daemon control."""
-    if not WIN:
+    if sys.platform != "win32":
         subprocess.run(["systemctl", "--user", action, "darling-net.service"], check=False)
         return
     if action == "restart":
