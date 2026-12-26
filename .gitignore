@@ -1,0 +1,14 @@
+easytier-core
+easytier-cli
+easytier-web
+easytier-web-embed
+easytier.pid
+easytier.log
+*.zip
+__pycache__/
+.venv/
+node_modules/
+.env
+worker/.wrangler/
+config.json
+state.json

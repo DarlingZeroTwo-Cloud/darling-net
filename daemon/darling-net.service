@@ -1,0 +1,15 @@
+[Unit]
+Description=darling-net headless mesh VPN daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/darling/opt/darling-net
+Environment=DARLING_PORTAL=https://darling-net-api.your-subdomain.workers.dev
+ExecStart=/home/darling/opt/darling-net/.venv/bin/python /home/darling/opt/darling-net/daemon/daemon.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

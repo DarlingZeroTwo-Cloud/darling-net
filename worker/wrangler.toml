@@ -1,0 +1,15 @@
+name = "darling-net-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "darling-net-db"
+database_id = "REPLACE_WITH_D1_ID"
+
+[vars]
+NODE_LIST_URL = "https://terracotta.glavo.site/nodes"
+RELAY_NODES = "tcp://183.66.27.22:39409"
+
+# Secrets to set via `wrangler secret put`:
+#   JWT_SECRET  — random 32+ byte secret for session tokens
