@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CORE = ROOT / "easytier-core"
 STATE = Path.home() / ".config" / "darling-net" / "state.json"
 LOG = Path.home() / ".cache" / "darling-net" / "daemon.log"
-DEFAULT_PORTAL = "https://darling-net-api.your-subdomain.workers.dev"
+DEFAULT_PORTAL = "https://net.darling02.de5.net"
 
 _running = True
 
@@ -45,7 +45,7 @@ def log(msg: str) -> None:
 def api(portal: str, path: str, method: str = "GET", data: dict | None = None, token: str | None = None):
     url = portal.rstrip("/") + path
     raw = json.dumps(data).encode() if data is not None else None
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "User-Agent": "darling-net-daemon/1.0 (+https://net.darling02.de5.net)"}
     if token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, data=raw, headers=headers, method=method)
@@ -117,6 +117,62 @@ def ensure_config(portal: str, state: dict) -> tuple[str, dict] | None:
     return token, cfg
 
 
+def _parse_bytes(s) -> int:
+    """Parse human byte strings from easytier-cli ('17.38 kB') into integer bytes."""
+    if s is None or s == "-":
+        return 0
+    if isinstance(s, (int, float)):
+        return int(s)
+    t = str(s).strip().split()
+    if not t:
+        return 0
+    try:
+        v = float(t[0])
+    except ValueError:
+        return 0
+    unit = t[1].lower() if len(t) > 1 else "b"
+    mult = {"b": 1, "kb": 1024, "mb": 1024**2, "gb": 1024**3, "tb": 1024**4}.get(unit, 1)
+    return int(v * mult)
+
+
+def collect_stats(rpc_port: int) -> dict:
+    """Read local virtual IP and per-peer traffic from easytier-cli."""
+    cli = ROOT / "easytier-cli"
+    out = {"virtual_ip": None, "rx_bytes": 0, "tx_bytes": 0, "peers": []}
+    if not cli.exists():
+        return out
+    try:
+        r = subprocess.run([str(cli), "-p", f"127.0.0.1:{rpc_port}", "-o", "json", "node"],
+                           capture_output=True, text=True, timeout=5)
+        node = json.loads(r.stdout)
+        if isinstance(node, dict) and node.get("ipv4_addr"):
+            out["virtual_ip"] = node["ipv4_addr"]
+    except Exception:
+        pass
+    try:
+        r = subprocess.run([str(cli), "-p", f"127.0.0.1:{rpc_port}", "-o", "json", "peer"],
+                           capture_output=True, text=True, timeout=5)
+        peers = json.loads(r.stdout)
+        if isinstance(peers, list):
+            for p in peers:
+                rx = _parse_bytes(p.get("rx_bytes"))
+                tx = _parse_bytes(p.get("tx_bytes"))
+                out["rx_bytes"] += rx
+                out["tx_bytes"] += tx
+                if p.get("hostname") and p.get("cost") != "Local":
+                    out["peers"].append({
+                        "hostname": p.get("hostname"),
+                        "ip": p.get("ipv4") or "relay",
+                        "rx_bytes": rx,
+                        "tx_bytes": tx,
+                        "lat_ms": p.get("lat_ms"),
+                        "proto": p.get("tunnel_proto"),
+                    })
+    except Exception:
+        pass
+    return out
+
+
 def build_cmd(cfg: dict) -> list[str]:
     rpc_port = int(os.environ.get("DARLING_RPC_PORT", "15888"))
     cmd = [
@@ -133,14 +189,23 @@ def build_cmd(cfg: dict) -> list[str]:
     return cmd
 
 
+
 def main() -> int:
     portal = os.environ.get("DARLING_PORTAL", DEFAULT_PORTAL)
     state = load_state()
     proc: subprocess.Popen | None = None
     last_attempt = 0.0
-    last_hb = 0.0
+    last_hb = time.time() - 59
 
     log(f"darling-net 守护进程启动 portal={portal} node={node_name()}")
+    if not state.get("user_id") and state.get("token"):
+        try:
+            me = api(portal, "/api/me", "GET", token=state["token"])
+            if me and me.get("ok") and me.get("user"):
+                state["user_id"] = me["user"]["id"]
+                save_state(state)
+        except Exception:
+            pass
     while _running:
         got = ensure_config(portal, state)
         if not got:
@@ -158,8 +223,12 @@ def main() -> int:
 
         now = time.time()
         if now - last_hb > 60:
+            rpc_port = int(os.environ.get("DARLING_RPC_PORT", "15888"))
+            stats = collect_stats(rpc_port)
             api(portal, "/api/heartbeat", "POST",
-                {"network_id": state.get("network_id"), "node_name": node_name()}, token=token)
+                {"network_id": state.get("network_id"), "device_id": f"{state.get('user_id','')}:{node_name()}", "node_name": node_name(),
+                 "virtual_ip": stats["virtual_ip"], "rx_bytes": stats["rx_bytes"],
+                 "tx_bytes": stats["tx_bytes"], "peers": stats["peers"]}, token=token)
             last_hb = now
 
         # Re-fetch config every 5 min so server-side changes take effect
