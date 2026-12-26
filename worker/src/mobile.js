@@ -151,9 +151,9 @@ async function refresh(){
     '<div class="m3-row" style="padding:10px 0;border-bottom:1px solid var(--md-sys-color-outline-variant)"><span class="mono" style="flex:1">'+esc(i.code)+'</span>'+
     '<button class="m3-btn outlined sm" onclick="copyInv(\\''+i.code+'\\')">复制</button></div>').join('');
 }
-function copyInv(c){const u=location.origin+'/invite/'+c;if(NATIVE)Native.toast(u);toast(u)}
+function copyInv(c){const u=location.origin+'/invite/'+c;if(NATIVE){Native.toast('邀请链接：'+u);Native.saveInvite(u)}toast('邀请链接已生成')}
 async function newInvite(){const nid=document.getElementById('invnet').value;if(!nid)return toast('请先创建网络');
-  const r=await api('/api/invites','POST',{network_id:nid});if(r.ok)copyInv(r.code.split('').pop()?r.code:'');else toast(r.error);refresh()}
+  const r=await api('/api/invites','POST',{network_id:nid});if(r.ok)copyInv(r.code);else toast(r.error);refresh()}
 setInterval(()=>{if(TOK)refresh()},10000);
 </script></body></html>`;
 }
