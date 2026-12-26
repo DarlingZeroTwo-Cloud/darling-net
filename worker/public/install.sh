@@ -2,6 +2,8 @@
 # darling-net Linux 一键安装
 set -e
 SITE='https://net.darling02.de5.net'
+GH='https://gh.darling02.de5.net'
+REPO='DarlingZeroTwo-Cloud/darling-net'
 DIR="$HOME/opt/darling-net"
 BIN="$HOME/.local/bin"
 mkdir -p "$DIR/daemon" "$BIN" && cd "$DIR"
@@ -14,7 +16,7 @@ curl -fSL --retry 3 -o "$DIR/daemon/darling-net.service" "$SITE/raw/daemon/darli
 chmod +x "$DIR/darling-net"
 
 echo "==> 下载核心引擎"
-curl -fSL --retry 3 -o "$DIR/core.zip" "$SITE/raw/engine-linux-x86_64.zip" || true
+curl -fSL --retry 3 -o "$DIR/core.zip" "$GH/$REPO/releases/download/v1.0.0/engine-linux-x86_64.zip" || true
 if [ -f "$DIR/core.zip" ] && unzip -tqq "$DIR/core.zip"; then
   unzip -oq "$DIR/core.zip" -d "$DIR"
 else
