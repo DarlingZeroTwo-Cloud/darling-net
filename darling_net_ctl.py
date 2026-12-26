@@ -20,11 +20,28 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+WIN = os.name == "nt"
+CORE = Path(__file__).resolve().parent / ("easytier-core.exe" if WIN else "easytier-core")
+
 PORTAL = os.environ.get("DARLING_PORTAL", "https://net.darling02.de5.net")
 BASE = Path.home() / ".config" / "darling-net"
 PROFILES = BASE / "profiles"
 ACTIVE = BASE / "active"
-CLI = Path(__file__).resolve().parent / "easytier-cli"
+CLI = Path(__file__).resolve().parent / ("easytier-cli.exe" if WIN else "easytier-cli")
+TASK = "darling-net"
+
+def _svc(action):
+    """Cross-platform headless daemon control."""
+    if not WIN:
+        subprocess.run(["systemctl", "--user", action, "darling-net.service"], check=False)
+        return
+    if action == "restart":
+        subprocess.run(["schtasks.exe", "/End", "/TN", TASK, "/F"], capture_output=True)
+        time.sleep(0.5)
+        subprocess.run(["schtasks.exe", "/Run", "/TN", TASK], capture_output=True)
+    elif action in ("start", "stop"):
+        subprocess.run(["schtasks.exe", "/End" if action == "stop" else "/Run", "/TN", TASK, "/F"], capture_output=True)
+
 
 
 def _api(path, method="GET", data=None, token=None):
@@ -87,7 +104,7 @@ def _sync_daemon() -> None:
     state["profile"] = name
     state_path = Path.home() / ".config" / "darling-net" / "state.json"
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2))
-    subprocess.run(["systemctl", "--user", "restart", "darling-net.service"], check=False)
+    _svc("restart")
 
 
 def _device_auth(label: str) -> None:
@@ -184,7 +201,7 @@ def cmd_logout() -> None:
         print(f"已退出 {name}，切换到 {idx[others[0]]}")
     else:
         ACTIVE.unlink(missing_ok=True)
-        subprocess.run(["systemctl", "--user", "stop", "darling-net.service"], check=False)
+        _svc("stop")
         print("已退出并停止守护进程")
 
 
@@ -195,17 +212,20 @@ def cmd_status() -> None:
     st = _api("/api/status", token=p.get("token"))
     if st.get("ok"):
         print(f"服务端: 在线设备 {st.get('online_count')}，网络 {st.get('network_count')}")
-    subprocess.run([str(CLI), "-p", "127.0.0.1:15888", "node"], check=False)
-    subprocess.run([str(CLI), "-p", "127.0.0.1:15888", "peer"], check=False)
+    if CLI.exists():
+        subprocess.run([str(CLI), "-p", "127.0.0.1:15888", "node"], check=False)
+        subprocess.run([str(CLI), "-p", "127.0.0.1:15888", "peer"], check=False)
+    elif WIN:
+        print("节点状态请查看管理面板: " + PORTAL + "/admin")
 
 
 def cmd_up() -> None:
-    subprocess.run(["systemctl", "--user", "start", "darling-net.service"], check=False)
+    _svc("start")
     print("守护进程已启动（开机自启已开启）")
 
 
 def cmd_down() -> None:
-    subprocess.run(["systemctl", "--user", "stop", "darling-net.service"], check=False)
+    _svc("stop")
     print("守护进程已停止")
 
 
