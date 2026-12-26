@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS api_keys (
   name TEXT NOT NULL,
   prefix TEXT NOT NULL,
   digest TEXT NOT NULL,
+  secret TEXT,
   created_at INTEGER NOT NULL,
   last_used INTEGER
 );
