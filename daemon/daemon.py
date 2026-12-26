@@ -17,7 +17,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CORE = ROOT / "easytier-core"
+WIN = os.name == "nt"
+CORE = ROOT / ("easytier-core.exe" if WIN else "easytier-core")
 STATE = Path.home() / ".config" / "darling-net" / "state.json"
 LOG = Path.home() / ".cache" / "darling-net" / "daemon.log"
 DEFAULT_PORTAL = "https://net.darling02.de5.net"
@@ -137,7 +138,7 @@ def _parse_bytes(s) -> int:
 
 def collect_stats(rpc_port: int) -> dict:
     """Read local virtual IP and per-peer traffic from easytier-cli."""
-    cli = ROOT / "easytier-cli"
+    cli = ROOT / ("easytier-cli.exe" if WIN else "easytier-cli")
     out = {"virtual_ip": None, "rx_bytes": 0, "tx_bytes": 0, "peers": []}
     if not cli.exists():
         return out
