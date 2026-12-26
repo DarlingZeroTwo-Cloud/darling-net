@@ -1,6 +1,7 @@
 import { icon, M3_CSS } from './theme.js';
 
 
+
 const GH = 'https://gh.darling02.de5.net';
 const REPO = 'DarlingZeroTwo-Cloud/darling-net';
 const PORTAL = 'https://net.darling02.de5.net';
@@ -81,7 +82,7 @@ export function downloadsPage() {
     <div class="m3-card"><h3><span class="lead">${icon('android', 20)}</span>Android (Termux)</h3>
       <p>在 Termux 中运行，支持手机加入网络。</p>
       <pre class="m3-code" style="margin-top:16px"><code>curl -fsSL ${PORTAL}/install-android.sh | bash</code></pre>
-      <p style="margin-top:12px"><a href="/install-android.sh">查看脚本</a></p></div>
+      <p style="margin-top:12px"><a href="/install-android.sh">查看脚本</a> · <a href="/mobile?apk=1">下载 APK</a></p></div>
     <div class="m3-card"><h3><span class="lead">${icon('terminal', 20)}</span>发行版与源码</h3>
       <p>获取最新发行包与完整源代码。</p>
       <div class="m3-row" style="margin-top:16px">
