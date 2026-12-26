@@ -1,11 +1,13 @@
-// darling-net control plane — Cloudflare Workers + D1.
-// Tailscale-style: browser device auth, multi-account profiles, networks,
+// darling-net control plane.
+// Browser device auth, multi-account profiles, networks,
 // invitations, device registry, online IPs and traffic stats.
 
 import { hashPassword, verifyPassword, signToken, verifyToken, randomId } from './crypto.js';
 import { adminPage } from './admin.js';
-import { homePage, downloadsPage, INSTALL_SH, INSTALL_ANDROID_SH, INSTALL_PS1 } from './site.js';
+import { homePage, downloadsPage } from './site.js';
 import { invitePage } from './invite.js';
+import { icon, M3_CSS } from './theme.js';
+import { INSTALL_SH, INSTALL_ANDROID_SH, INSTALL_PS1 } from './static.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -51,23 +53,11 @@ export default {
     if (path === '/downloads' && method === 'GET') {
       return html(downloadsPage());
     }
-    if (path === '/install.sh' && method === 'GET') {
-      return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
-    }
-    if (path === '/install-android.sh' && method === 'GET') {
-      return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
-    }
-    if (path === '/install.ps1' && method === 'GET') {
-      return new Response(INSTALL_PS1, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    if (['/install.sh', '/install-android.sh', '/install.ps1'].includes(path) && method === 'GET') {
+      return new Response(path==='/install.sh'?INSTALL_SH:path==='/install-android.sh'?INSTALL_ANDROID_SH:INSTALL_PS1,{headers:{'Content-Type':path.endsWith('.ps1')?'text/plain; charset=utf-8':'text/plain; charset=utf-8','Cache-Control':'public, max-age=300'}});
     }
     if (path.startsWith('/invite/') && method === 'GET') {
       return html(invitePage(path.slice(8)));
-    }
-    if (path.startsWith('/invite/') && method === 'GET') {
-      return html(invitePage(path.slice(8)));
-    }
-    if (path === '/install.ps1' && method === 'GET') {
-      return new Response(INSTALL_PS1, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
     if (path === '/admin' && method === 'GET') {
       const hdr = req.headers.get('Authorization') || '';
@@ -88,7 +78,7 @@ export default {
       });
     }
 
-    // ===== Tailscale-style browser device login =====
+    // ===== Browser device login =====
     // CLI runs `darling-net login` -> prints login URL with key; user opens browser.
     if (path === '/login' && method === 'GET') {
       const key = url.searchParams.get('key') || '';
@@ -321,6 +311,32 @@ function showLogin(){document.getElementById('reg').style.display='none';documen
             JSON.stringify(b.peers || []), Date.now(), Date.now()).run();
         await env.DB.prepare('UPDATE members SET online=1, last_seen=?, node_name=COALESCE(?,node_name), virtual_ip=COALESCE(?,virtual_ip) WHERE user_id=? AND network_id=?')
           .bind(Date.now(), b.node_name ? String(b.node_name).slice(0,64) : null, b.virtual_ip ? String(b.virtual_ip).slice(0,64) : null, user.id, netId).run();
+        return json({ ok: true });
+      }
+
+      // --- Management actions ---
+      if (path.startsWith('/api/admin/devices/') && method === 'DELETE') {
+        const id = decodeURIComponent(path.slice('/api/admin/devices/'.length));
+        await env.DB.prepare('DELETE FROM devices WHERE id=? AND user_id=?').bind(id, user.id).run();
+        return json({ ok: true });
+      }
+      if (path.startsWith('/api/networks/') && method === 'DELETE') {
+        const id = decodeURIComponent(path.slice('/api/networks/'.length));
+        const net = await env.DB.prepare('SELECT * FROM networks WHERE id=?').bind(id).first();
+        if (!net) return err('网络不存在', 404);
+        if (net.owner_id !== user.id) return err('只有创建者可以删除该网络', 403);
+        await env.DB.prepare('DELETE FROM members WHERE network_id=?').bind(id).run();
+        await env.DB.prepare('DELETE FROM invites WHERE network_id=?').bind(id).run();
+        await env.DB.prepare('DELETE FROM devices WHERE network_id=? AND user_id=?').bind(id, user.id).run();
+        await env.DB.prepare('DELETE FROM networks WHERE id=?').bind(id).run();
+        return json({ ok: true });
+      }
+      if (path.startsWith('/api/invites/') && method === 'DELETE') {
+        const code = decodeURIComponent(path.slice('/api/invites/'.length));
+        const inv = await env.DB.prepare('SELECT * FROM invites WHERE code=?').bind(code).first();
+        if (!inv) return err('邀请码不存在', 404);
+        if (inv.created_by !== user.id) return err('无权撤销', 403);
+        await env.DB.prepare('DELETE FROM invites WHERE code=?').bind(code).run();
         return json({ ok: true });
       }
 
