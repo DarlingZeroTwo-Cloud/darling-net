@@ -1,19 +1,35 @@
 #!/usr/bin/env bash
-# darling-net 一键安装脚本
+# darling-net Linux 一键安装
 set -e
-GH='https://gh.darling02.de5.net'
-REPO='DarlingZeroTwo-Cloud/darling-net'
+SITE='https://net.darling02.de5.net'
 DIR="$HOME/opt/darling-net"
-mkdir -p "$DIR" && cd "$DIR"
-echo "==> 下载核心程序"
-curl -fSL --retry 3 -o core.zip "$GH/$REPO/releases/latest/download/engine-linux-x86_64.zip" || true
-if [ -f core.zip ]; then unzip -oq core.zip; fi
-curl -fSL --retry 3 -o darling_net_ctl.py "$GH/raw/$REPO/main/darling_net_ctl.py"
-curl -fSL --retry 3 -o darling-net "$GH/raw/$REPO/main/darling-net"
-chmod +x darling-net
-echo "==> 安装用户服务（开机自启）"
-mkdir -p ~/.config/systemd/user
-curl -fSL --retry 3 -o ~/.config/systemd/user/darling-net.service "$GH/raw/$REPO/main/daemon/darling-net.service"
+BIN="$HOME/.local/bin"
+mkdir -p "$DIR/daemon" "$BIN" && cd "$DIR"
+
+echo "==> 下载程序文件"
+curl -fSL --retry 3 -o "$DIR/darling_net_ctl.py" "$SITE/raw/darling_net_ctl.py"
+curl -fSL --retry 3 -o "$DIR/darling-net" "$SITE/raw/darling-net"
+curl -fSL --retry 3 -o "$DIR/daemon/daemon.py" "$SITE/raw/daemon/daemon.py"
+curl -fSL --retry 3 -o "$DIR/daemon/darling-net.service" "$SITE/raw/daemon/darling-net.service"
+chmod +x "$DIR/darling-net"
+
+echo "==> 下载核心引擎"
+curl -fSL --retry 3 -o "$DIR/core.zip" "$SITE/raw/engine-linux-x86_64.zip" || true
+if [ -f "$DIR/core.zip" ] && unzip -tqq "$DIR/core.zip"; then
+  unzip -oq "$DIR/core.zip" -d "$DIR"
+else
+  echo "    核心引擎下载失败，首次登录时会自动重试"
+fi
+
+echo "==> 安装命令到 $BIN"
+ln -sf "$DIR/darling-net" "$BIN/darling-net"
+case ":$PATH:" in *":$BIN:"*) ;; *) echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc" ;; esac
+
+echo "==> 安装开机自启服务"
+mkdir -p "$HOME/.config/systemd/user"
+sed "s|/home/darling/opt/darling-net|$DIR|g" "$DIR/daemon/darling-net.service" > "$HOME/.config/systemd/user/darling-net.service"
 systemctl --user daemon-reload
 systemctl --user enable --now darling-net.service || true
+
 echo "==> 完成。运行: darling-net login"
+echo "    如果当前终端提示找不到命令，执行: source ~/.bashrc"
