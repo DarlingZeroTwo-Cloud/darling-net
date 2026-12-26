@@ -49,14 +49,14 @@ a{color:#60a5fa;text-decoration:none}.flow{display:flex;align-items:center;gap:6
 <div id="msg" class="msg"></div>
 </main>
 <script>
-const TOKEN=localStorage.getItem('dn_token');
+const TOKEN=localStorage.getItem('dn_token')||(document.cookie.match(/(?:^|;\s*)dn_token=([^;]+)/)||[])[1];
 if(!TOKEN) location.href='/login?key=web';
 const H={'Content-Type':'application/json','Authorization':'Bearer '+TOKEN};
 function fmt(n){n=Number(n)||0;if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB'}
 function ago(t){if(!t)return '-';const s=Math.floor((Date.now()-t)/1000);if(s<60)return s+'秒前';if(s<3600)return Math.floor(s/60)+'分钟前';if(s<86400)return Math.floor(s/3600)+'小时前';return Math.floor(s/86400)+'天前'}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function api(p,b){const r=await fetch(p,{method:b?'POST':'GET',headers:H,body:b?JSON.stringify(b):undefined});return r.json()}
-function logout(){localStorage.removeItem('dn_token');location.href='/login?key=web'}
+function logout(){localStorage.removeItem('dn_token');document.cookie='dn_token=;path=/;max-age=0';location.href='/login?key=web'}
 async function load(){
  const d=await api('/api/admin/overview');
  if(!d.ok){document.getElementById('msg').textContent=d.error||'加载失败';return}
