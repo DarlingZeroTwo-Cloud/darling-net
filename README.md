@@ -46,7 +46,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now darling-net.service
 
 # 2. 配置账号（写入 ~/.config/darling-net/state.json 或环境变量）
-export DARLING_PORTAL="https://<你的 worker 域名>"
+export DARLING_PORTAL="https://net.darling02.de5.net"
 export DARLING_EMAIL="you@example.com"
 export DARLING_PASSWORD="..."
 systemctl --user restart darling-net.service
