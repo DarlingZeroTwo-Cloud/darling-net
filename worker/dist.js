@@ -121,14 +121,14 @@ a{color:#60a5fa;text-decoration:none}.flow{display:flex;align-items:center;gap:6
 <div id="msg" class="msg"></div>
 </main>
 <script>
-const TOKEN=localStorage.getItem('dn_token');
+const TOKEN=localStorage.getItem('dn_token')||(document.cookie.match(/(?:^|;\s*)dn_token=([^;]+)/)||[])[1];
 if(!TOKEN) location.href='/login?key=web';
 const H={'Content-Type':'application/json','Authorization':'Bearer '+TOKEN};
 function fmt(n){n=Number(n)||0;if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB'}
 function ago(t){if(!t)return '-';const s=Math.floor((Date.now()-t)/1000);if(s<60)return s+'秒前';if(s<3600)return Math.floor(s/60)+'分钟前';if(s<86400)return Math.floor(s/3600)+'小时前';return Math.floor(s/86400)+'天前'}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function api(p,b){const r=await fetch(p,{method:b?'POST':'GET',headers:H,body:b?JSON.stringify(b):undefined});return r.json()}
-function logout(){localStorage.removeItem('dn_token');location.href='/login?key=web'}
+function logout(){localStorage.removeItem('dn_token');document.cookie='dn_token=;path=/;max-age=0';location.href='/login?key=web'}
 async function load(){
  const d=await api('/api/admin/overview');
  if(!d.ok){document.getElementById('msg').textContent=d.error||'加载失败';return}
@@ -160,9 +160,164 @@ load();setInterval(load,8000);
 </script></body></html>`;
 }
 
+// darling-net official website + download portal (Tailscale-style UX)
+const GH = 'https://gh.darling02.de5.net';
+const REPO = 'DarlingZeroTwo-Cloud/darling-net';
+
+const CSS = `
+:root{--bg:#0b1020;--card:#131b2e;--line:#24304a;--fg:#e6edf7;--muted:#94a3b8;--accent:#38bdf8;--accent2:#22d3ee;--ok:#34d399}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line);background:rgba(11,16,32,.9);position:sticky;top:0;z-index:10}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
+.logo span{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:inline-block}
+nav{display:flex;gap:22px;font-size:14px}
+.hero{padding:80px 0 56px;text-align:center}
+.hero h1{font-size:46px;margin:0 0 16px;line-height:1.15}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;color:transparent}
+.hero p{color:var(--muted);font-size:17px;max-width:680px;margin:0 auto 28px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:10px;background:var(--accent);color:#06121e;font-weight:700;border:0;cursor:pointer;font-size:15px}
+.btn:hover{background:var(--accent2);text-decoration:none}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:36px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+pre{background:#070c18;border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:13px;color:#cbd5e1}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(52,211,153,.15);color:var(--ok);font-size:12px;font-weight:600}
+section{padding:48px 0;border-top:1px solid var(--line)}
+h2{font-size:28px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 28px}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-size:13px;text-align:center}
+`;
+
+function shell(title, body) {
+  return `<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${CSS}</style></head><body>
+<header><div class="wrap"><a class="logo" href="/"><span></span>darling-net</a><nav>
+<a href="/">首页</a><a href="/downloads">下载 / 安装</a><a href="/admin">管理面板</a><a href="${GH}/${REPO}" target="_blank">GitHub</a></nav></div></header>
+<main class="wrap">${body}</main>
+<footer>darling-net · 免费、自主可控的虚拟组网 · 中继采用 HMCL 公益节点 · <a href="${GH}/${REPO}">源代码</a></footer></body></html>`;
+}
+
+function homePage() {
+  return shell('darling-net — 免费虚拟组网', `
+  <div class="hero">
+    <span class="badge">Tailscale 操作逻辑 · 全协议 TCP/UDP/WG/QUIC</span>
+    <h1>让所有设备<br><em>像在同一个局域网</em></h1>
+    <p>无界面守护进程，开机自启，浏览器一键登录。强大的网页管理面板，实时查看在线设备、虚拟 IP 与流量走向。中转复用 HMCL 公益节点，国内直连可用。</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <a class="btn" href="/downloads">立即下载 / 安装 →</a>
+      <a class="btn ghost" href="/admin">打开管理面板</a>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>🔐 浏览器授权登录</h3><p>与 Tailscale 完全一致：<code>darling-net login</code> 给出链接，浏览器点一下即授权；<code>add</code> 添加账号，<code>switch</code> 互相切换。</p></div>
+    <div class="card"><h3>🖥️ 无界面常驻</h3><p>没有 TUI，没有弹窗。systemd 开机自启，登录后自动连接、掉线自愈，空闲也不占多余资源。</p></div>
+    <div class="card"><h3>📊 网页管理面板</h3><p>在线机器数量、虚拟 IP、所属网络、收发流量、每个对端/中继的延迟与协议走向，一目了然。</p></div>
+    <div class="card"><h3>🌐 免费中继 · 国内加速</h3><p>自动复用 HMCL 官方节点，无需自己填中转服务器；GitHub 发行版与安装脚本走 CF 加速。</p></div>
+  </div>
+  <section><h2>三步开始</h2><p class="sub">Linux 桌面 / 服务器，一条命令安装</p>
+  <pre><code>curl -fsSL https://net.darling02.de5.net/install.sh | bash
+darling-net login        # 打开浏览器授权
+darling-net status       # 查看虚拟 IP 与对端</code></pre>
+  <p style="margin-top:16px"><a class="btn ghost" href="/downloads">查看 Windows / Android / 源码 →</a></p></section>
+  <section><h2>命令一览（与 Tailscale 一致）</h2>
+  <table><thead><tr><th>命令</th><th>说明</th></tr></thead><tbody>
+  <tr><td><code>darling-net login</code></td><td>浏览器授权登录；已登录时不跳转，提示 add</td></tr>
+  <tr><td><code>darling-net add</code></td><td>添加另一个账号</td></tr>
+  <tr><td><code>darling-net switch</code></td><td>在已保存账号间切换</td></tr>
+  <tr><td><code>darling-net logout</code></td><td>退出当前账号</td></tr>
+  <tr><td><code>darling-net status</code></td><td>查看连接状态、虚拟 IP、对端、流量</td></tr>
+  <tr><td><code>darling-net up / down</code></td><td>启动 / 停止无界面守护进程</td></tr>
+  <tr><td><code>darling-net admin</code></td><td>输出网页管理面板地址</td></tr>
+  </tbody></table></section>`);
+}
+
+const INSTALL_SH = `#!/usr/bin/env bash
+# darling-net 一键安装脚本（Linux x86_64）
+set -euo pipefail
+PORTAL="https://net.darling02.de5.net"
+GH="https://gh.darling02.de5.net"
+REPO="DarlingZeroTwo-Cloud/darling-net"
+DIR="$HOME/opt/darling-net"
+mkdir -p "$DIR" && cd "$DIR"
+echo "==> 下载 darling-net 客户端与 EasyTier 核心（CF 加速）"
+curl -fSL --retry 3 -o darling_net_ctl.py "$GH/raw/$REPO/main/darling_net_ctl.py"
+curl -fSL --retry 3 -o darling-net "$GH/raw/$REPO/main/darling-net"
+curl -fSL --retry 3 -o daemon.py "$GH/raw/$REPO/main/daemon/daemon.py"
+curl -fSL --retry 3 -o darling-net.service "$GH/raw/$REPO/main/daemon/darling-net.service"
+curl -fSL --retry 3 -o easytier.zip "https://github.com/EasyTier/EasyTier/releases/download/v2.7.2/easytier-linux-x86_64-v2.7.2.zip" || true
+if [ -f easytier.zip ]; then unzip -oq easytier.zip; fi
+chmod +x darling-net
+if [ -f easytier-core ]; then sudo setcap 'cap_net_admin,cap_net_raw+ep' easytier-core || true; fi
+mkdir -p ~/.config/systemd/user
+cp darling-net.service ~/.config/systemd/user/
+sed -i "s|/home/darling/opt/darling-net|$DIR|g" ~/.config/systemd/user/darling-net.service
+systemctl --user daemon-reload
+systemctl --user enable --now darling-net.service
+sudo ln -sf "$DIR/darling-net" /usr/local/bin/darling-net
+echo "==> 安装完成。运行: darling-net login"
+`;
+
+const INSTALL_ANDROID_SH = `#!/usr/bin/env bash
+# darling-net Android 安装脚本（通过 Termux，CF 加速）
+set -euo pipefail
+GH="https://gh.darling02.de5.net"
+REPO="DarlingZeroTwo-Cloud/darling-net"
+echo "==> 安装依赖"
+pkg install -y curl unzip python3 2>/dev/null || true
+mkdir -p "$HOME/opt/darling-net" && cd "$HOME/opt/darling-net"
+echo "==> 下载 EasyTier Android (aarch64) 与客户端（CF 加速）"
+curl -fSL --retry 3 -o easytier.zip "$GH/$REPO/releases/latest/download/easytier-android-aarch64.zip" || true
+if [ -f easytier.zip ]; then unzip -oq easytier.zip; fi
+curl -fSL --retry 3 -o darling_net_ctl.py "$GH/raw/$REPO/main/darling_net_ctl.py"
+curl -fSL --retry 3 -o darling-net "$GH/raw/$REPO/main/darling-net"
+chmod +x darling-net
+echo "==> 运行: darling-net login   （需 root/TUN 权限以创建虚拟网卡）"
+`;
+
+function downloadsPage() {
+  return shell('下载 / 安装 — darling-net', `
+  <section style="border:0"><h2>下载与安装</h2><p class="sub">所有 GitHub 资源均经 Cloudflare 加速，国内直连下载。</p>
+  <div class="grid">
+    <div class="card"><h3>🐧 Linux 一键安装脚本</h3><p>自动下载 EasyTier 核心、授予 TUN 权限、安装无界面服务与命令。</p>
+      <pre style="margin-top:12px"><code>curl -fsSL https://net.darling02.de5.net/install.sh | bash</code></pre>
+      <p style="margin-top:10px"><a href="/install.sh">直接查看脚本</a></p></div>
+    <div class="card"><h3>📦 GitHub 最新发行版</h3><p>实时读取仓库 releases，自动套用 CF 加速链接。</p>
+      <p style="margin-top:12px"><a class="btn" href="${GH}/${REPO}/releases/latest" target="_blank">获取最新发行版 →</a></p></div>
+    <div class="card"><h3>🤖 Android 客户端</h3><p>Android 安装脚本与 EasyTier Android 包同样经 CF 加速。</p>
+      <pre style="margin-top:12px"><code>curl -fsSL https://net.darling02.de5.net/install-android.sh | bash</code></pre></div>
+  </div>
+  <div class="card"><h3>⚡ Cloudflare GitHub 加速代理</h3><p>任何 <code>github.com/${REPO}/...</code> 路径把域名换成 <code>gh.darling02.de5.net</code> 即可加速：</p>
+  <pre><code># 原始 GitHub 链接
+https://github.com/${REPO}/releases/download/&lt;tag&gt;/&lt;file&gt;
+# 加速后（CF 代理，含 release 资产重定向改写）
+https://gh.darling02.de5.net/${REPO}/releases/download/&lt;tag&gt;/&lt;file&gt;
+
+# API / raw 同样支持
+https://gh.darling02.de5.net/api/repos/${REPO}/releases
+https://gh.darling02.de5.net/raw/${REPO}/main/README.md</code></pre>
+  <p style="margin-top:12px" id="rel">正在加载最新发行版…</p></div>
+  <script>
+  fetch('${GH}/api/repos/${REPO}/releases?per_page=5').then(r=>r.json()).then(d=>{
+    const el=document.getElementById('rel');
+    if(!Array.isArray(d)||!d.length){el.textContent='暂无发行版，源码可直接获取。';return}
+    el.innerHTML='<b>最近发行版：</b><br>'+d.map(x=>'<div style="margin:6px 0">• <a href="'+x.html_url.replace('https://github.com','${GH}')+'" target="_blank">'+x.tag_name+'</a> — '+(x.name||'')+'</div>').join('');
+  }).catch(()=>{document.getElementById('rel').textContent='发行版列表加载失败，请直接访问 GitHub 加速链接。'});
+  </script></section>`);
+}
+
 // darling-net control plane — Cloudflare Workers + D1.
 // Tailscale-style: browser device auth, multi-account profiles, networks,
 // invitations, device registry, online IPs and traffic stats.
+
 
 
 
@@ -202,10 +357,33 @@ const worker = {
     const method = req.method;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
+    if (path === '/' && method === 'GET') {
+      return html(homePage());
+    }
+    if (path === '/downloads' && method === 'GET') {
+      return html(downloadsPage());
+    }
+    if (path === '/install.sh' && method === 'GET') {
+      return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8' } });
+    }
+    if (path === '/install-android.sh' && method === 'GET') {
+      return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8' } });
+    }
+    if (path === '/install.sh' && method === 'GET') {
+      return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
+    if (path === '/install-android.sh' && method === 'GET') {
+      return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
     if (path === '/admin' && method === 'GET') {
+      const hdr = req.headers.get('Authorization') || '';
+      const cookieTok = (req.headers.get('Cookie') || '').match(/dn_token=([^;]+)/)?.[1] || '';
+      const t = hdr.startsWith('Bearer ') ? hdr.slice(7) : cookieTok;
+      const claims = t ? await verifyToken(t, env.JWT_SECRET) : null;
+      if (!claims) return Response.redirect(new URL('/login?key=web', req.url).toString(), 302);
       return html(adminPage());
     }
-    if (path === '/' || path === '/health') {
+    if (path === '/health') {
       return json({ ok: true, service: 'darling-net', version: '2.0.0', mode: 'control-plane' });
     }
     if (path === '/api/config') {
@@ -220,9 +398,11 @@ const worker = {
     // CLI runs `darling-net login` -> prints login URL with key; user opens browser.
     if (path === '/login' && method === 'GET') {
       const key = url.searchParams.get('key') || '';
-      const sess = key ? await env.DB.prepare('SELECT * FROM auth_sessions WHERE key=?').bind(key).first() : null;
-      if (!sess) return html('<h2>链接已失效</h2><p>请重新运行 darling-net login</p>');
-      if (sess.status === 'done') return html('<h2>✅ 已授权</h2><p>可以回到终端，设备会自动连接。</p>');
+      const isWeb = key === 'web' || !key;
+      const sess = (!isWeb && key) ? await env.DB.prepare('SELECT * FROM auth_sessions WHERE key=?').bind(key).first() : null;
+      if (!isWeb && !sess) return html('<!doctype html><html lang="zh"><meta charset="utf-8"><body style="font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:40px"><h2>链接已失效</h2><p>请重新运行 darling-net login</p><p><a style="color:#60a5fa" href="/admin">打开管理面板</a></p></body></html>');
+      const deviceName = sess?.device_name || '';
+      if (sess && sess.status === 'done') return html('<h2>✅ 已授权</h2><p>可以回到终端，设备会自动连接。</p>');
       return html(`<!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>登录 darling-net</title>
@@ -233,7 +413,7 @@ input,button{width:100%;padding:11px;margin:8px 0;border-radius:8px;border:1px s
 button{background:#2563eb;border:0;cursor:pointer;font-weight:600}button:hover{background:#1d4ed8}
 a{color:#60a5fa}.err{color:#f87171;font-size:13px}</style>
 <div class="box"><h1>🔐 登录 darling-net</h1>
-<p>授权设备 <b>${esc(sess.device_name || '新设备')}</b> 加入你的组网</p>
+<p>授权设备 <b>${esc(deviceName || '新设备')}</b> 加入你的组网</p>
 <div id="form"><input id="email" placeholder="邮箱" type="email" autocomplete="username">
 <input id="password" placeholder="密码" type="password" autocomplete="current-password">
 <div class="err" id="err"></div>
@@ -248,7 +428,7 @@ a{color:#60a5fa}.err{color:#f87171;font-size:13px}</style>
 <script>
 const key=${JSON.stringify(key)};
 async function call(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
-async function finish(tok){localStorage.setItem('dn_token',tok);const r=await call('/api/auth/device/approve',{key,token:tok});if(r.ok){document.getElementById('form').innerHTML='<h2>✅ 授权成功</h2><p>回到终端，设备会自动连接。</p><p><a href="/admin">打开管理面板 →</a></p>';document.getElementById('reg').style.display='none'}else alert(r.error)}
+async function finish(tok){localStorage.setItem('dn_token',tok);document.cookie='dn_token='+encodeURIComponent(tok)+';path=/;max-age=2592000;SameSite=Lax';if(key==='web'){location.href='/admin';return}const r=await call('/api/auth/device/approve',{key,token:tok});if(r.ok){document.getElementById('form').innerHTML='<h2>✅ 授权成功</h2><p>回到终端，设备会自动连接。</p><p><a href="/admin">打开管理面板 →</a></p>';document.getElementById('reg').style.display='none'}else alert(r.error)}
 async function submit(){const r=await call('/api/auth/login',{email:document.getElementById('email').value,password:document.getElementById('password').value});if(r.ok)await finish(r.token);else document.getElementById('err').textContent=r.error}
 async function register(){const r=await call('/api/auth/register',{email:document.getElementById('remail').value,display_name:document.getElementById('rname').value,password:document.getElementById('rpass').value});if(r.ok)await finish(r.token);else document.getElementById('rerr').textContent=r.error}
 function showRegister(){document.getElementById('form').style.display='none';document.getElementById('reg').style.display='block'}
@@ -455,5 +635,7 @@ function showLogin(){document.getElementById('reg').style.display='none';documen
     }
   },
 };
+
+// Additional raw download endpoints served from this Worker (CF-accelerated)
 
 export default worker;
