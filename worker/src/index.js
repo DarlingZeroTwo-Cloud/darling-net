@@ -49,6 +49,11 @@ export default {
     if (path === '/mobile' && method === 'GET' && url.searchParams.get('apk') === '1') {
       return Response.redirect(new URL('/mobile.apk', req.url), 302);
     }
+    if (path.startsWith('/raw/') && method === 'GET') {
+      const rel = path.slice(5).replace(/^\/+/, '');
+      if (!rel || rel.includes('..')) return err('无效路径', 400);
+      return Response.redirect('https://gh.darling02.de5.net/raw/DarlingZeroTwo-Cloud/darling-net/main/' + rel, 302);
+    }
     if (path === '/mobile.apk' && method === 'GET') {
       return Response.redirect('https://gh.darling02.de5.net/DarlingZeroTwo-Cloud/darling-net/releases/download/v1.0.0/darling-net-android-v1.0.0.apk', 302);
     }
@@ -83,7 +88,7 @@ export default {
       const key = url.searchParams.get('key') || '';
       const isWeb = key === 'web' || key === 'mobile' || !key;
       let deviceName = '';
-      if (!isWeb && key) {
+      if (key && key !== 'web' && key !== 'mobile') {
         const sess = await env.DB.prepare('SELECT * FROM auth_sessions WHERE key=?').bind(key).first();
         if (!sess) return html('<!doctype html><html lang="zh"><meta charset="utf-8"><body style="font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:40px"><h2>链接已失效</h2><p>请重新运行 darling-net login</p><p><a style="color:#60a5fa" href="/admin">打开管理面板</a></p></body></html>');
         if (sess.status === 'done') return html('<h2>已授权</h2><p>可以回到终端，设备会自动连接。</p>');
