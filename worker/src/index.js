@@ -31,7 +31,20 @@ async function body(req) { try { return await req.json(); } catch { return {}; }
 async function auth(req, env) {
   const h = req.headers.get('Authorization') || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
-  const claims = token ? await verifyToken(token, env.JWT_SECRET) : null;
+  if (!token) return null;
+  if (token.startsWith('dnk_')) {
+    try {
+      const rows = await env.DB.prepare('SELECT user_id, digest, id FROM api_keys WHERE prefix=?').bind(token.slice(0, 12)).all();
+      for (const k of (rows.results || [])) {
+        if (await verifyPassword(token, k.digest)) {
+          const u = await env.DB.prepare('SELECT id, email, display_name, created_at FROM users WHERE id=?').bind(k.user_id).first();
+          if (u) { env.DB.prepare('UPDATE api_keys SET last_used=? WHERE id=?').bind(Date.now(), k.id).run(); return u; }
+        }
+      }
+    } catch {}
+    return null;
+  }
+  const claims = await verifyToken(token, env.JWT_SECRET);
   if (!claims) return null;
   return await env.DB.prepare('SELECT id, email, display_name, created_at FROM users WHERE id=?').bind(claims.sub).first() || null;
 }
@@ -76,12 +89,8 @@ export default {
       const hdr = req.headers.get('Authorization') || '';
       const cookieTok = (req.headers.get('Cookie') || '').match(/dn_token=([^;]+)/)?.[1] || '';
       const t = hdr.startsWith('Bearer ') ? hdr.slice(7) : cookieTok;
-      const claims = t ? await verifyToken(t, env.JWT_SECRET) : null;
-      if (!claims) {
-        const r = Response.redirect(new URL('/login?key=web', req.url), 302);
-        r.headers.set('Cache-Control', 'no-store');
-        return r;
-      }
+      const u = t ? await auth(new Request(req.url, { headers: { Authorization: 'Bearer ' + t } }), env) : null;
+      if (!u) return new Response(null, { status: 302, headers: { ...CORS, Location: '/login?key=web', 'Cache-Control': 'no-store' } });
       return html(adminPage());
     }
     if (path === '/login' && method === 'GET') {
@@ -288,6 +297,27 @@ export default {
             JSON.stringify(b.peers || []), Date.now(), Date.now()).run();
         await env.DB.prepare('UPDATE members SET online=1, last_seen=?, node_name=COALESCE(?,node_name), virtual_ip=COALESCE(?,virtual_ip) WHERE user_id=? AND network_id=?')
           .bind(Date.now(), b.node_name ? String(b.node_name).slice(0,64) : null, b.virtual_ip ? String(b.virtual_ip).slice(0,64) : null, user.id, netId).run();
+        return json({ ok: true });
+      }
+
+      // --- Personal API keys (no expiry, created from settings on any client) ---
+      if (path === '/api/keys' && method === 'GET') {
+        const rows = await env.DB.prepare('SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all();
+        return json({ ok: true, keys: rows.results || [] });
+      }
+      if (path === '/api/keys' && method === 'POST') {
+        const b = await body(req);
+        const name = String(b.name || '').trim().slice(0, 48) || '新密钥';
+        const raw = 'dnk_' + randomId(12) + randomId(12);
+        const digest = await hashPassword(raw);
+        const id = randomId(10);
+        await env.DB.prepare('INSERT INTO api_keys (id,user_id,name,prefix,digest,created_at) VALUES (?,?,?,?,?,?)')
+          .bind(id, user.id, name, raw.slice(0, 12), digest, Date.now()).run();
+        return json({ ok: true, key: raw, id, name, prefix: raw.slice(0, 12) }, 201);
+      }
+      if (path.startsWith('/api/keys/') && method === 'DELETE') {
+        const id = decodeURIComponent(path.slice('/api/keys/'.length));
+        await env.DB.prepare('DELETE FROM api_keys WHERE id=? AND user_id=?').bind(id, user.id).run();
         return json({ ok: true });
       }
 
