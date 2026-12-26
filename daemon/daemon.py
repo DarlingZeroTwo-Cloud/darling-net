@@ -19,8 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WIN = os.name == "nt"
 CORE = ROOT / ("easytier-core.exe" if WIN else "easytier-core")
-STATE = Path.home() / ".config" / "darling-net" / "state.json"
-LOG = Path.home() / ".cache" / "darling-net" / "daemon.log"
+CFG_DIR = Path(os.environ.get("DARLING_NET_CONFIG") or (Path.home() / ".config" / "darling-net"))
+STATE = CFG_DIR / "state.json"
+LOG = Path(os.environ.get("DARLING_NET_CACHE") or (Path.home() / ".cache" / "darling-net")) / "daemon.log"
 DEFAULT_PORTAL = "https://net.darling02.de5.net"
 
 _running = True
