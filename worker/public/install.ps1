@@ -25,6 +25,12 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 if (-not [Environment]::GetEnvironmentVariable('DARLING_PORTAL','Machine')) {
   [Environment]::SetEnvironmentVariable('DARLING_PORTAL',$PORTAL,'Machine')
 }
+$env:Path = "$DIR;$env:Path"
+[Environment]::SetEnvironmentVariable('Path',[Environment]::GetEnvironmentVariable('Path','User')+';'+$DIR,'User')
+@"
+@echo off
+python "%~dp0darling_net_ctl.py" %*
+"@ | Set-Content -Path "$DIR\darling-net.cmd" -Encoding ASCII
 Unregister-ScheduledTask -TaskName 'darling-net' -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName 'darling-net' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest | Out-Null
 Start-ScheduledTask -TaskName 'darling-net'
