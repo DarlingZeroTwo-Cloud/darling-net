@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "darling-net-db"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "33ca2d62-0c67-4151-91d9-32d1653b3d46"
 
 [vars]
 NODE_LIST_URL = "https://terracotta.glavo.site/nodes"
