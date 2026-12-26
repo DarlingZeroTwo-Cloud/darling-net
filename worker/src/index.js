@@ -4,7 +4,8 @@
 
 import { hashPassword, verifyPassword, signToken, verifyToken, randomId } from './crypto.js';
 import { adminPage } from './admin.js';
-import { homePage, downloadsPage, INSTALL_SH, INSTALL_ANDROID_SH } from './site.js';
+import { homePage, downloadsPage, INSTALL_SH, INSTALL_ANDROID_SH, INSTALL_PS1 } from './site.js';
+import { invitePage } from './invite.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -41,6 +42,9 @@ export default {
     const method = req.method;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
+    if (path.startsWith('/invite/') && method === 'GET') {
+      return html(invitePage(path.slice(8)));
+    }
     if (path === '/' && method === 'GET') {
       return html(homePage());
     }
@@ -48,16 +52,22 @@ export default {
       return html(downloadsPage());
     }
     if (path === '/install.sh' && method === 'GET') {
-      return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8' } });
-    }
-    if (path === '/install-android.sh' && method === 'GET') {
-      return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8' } });
-    }
-    if (path === '/install.sh' && method === 'GET') {
       return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
     }
     if (path === '/install-android.sh' && method === 'GET') {
       return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
+    if (path === '/install.ps1' && method === 'GET') {
+      return new Response(INSTALL_PS1, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
+    if (path.startsWith('/invite/') && method === 'GET') {
+      return html(invitePage(path.slice(8)));
+    }
+    if (path.startsWith('/invite/') && method === 'GET') {
+      return html(invitePage(path.slice(8)));
+    }
+    if (path === '/install.ps1' && method === 'GET') {
+      return new Response(INSTALL_PS1, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
     if (path === '/admin' && method === 'GET') {
       const hdr = req.headers.get('Authorization') || '';
@@ -112,7 +122,7 @@ a{color:#60a5fa}.err{color:#f87171;font-size:13px}</style>
 <script>
 const key=${JSON.stringify(key)};
 async function call(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
-async function finish(tok){localStorage.setItem('dn_token',tok);document.cookie='dn_token='+encodeURIComponent(tok)+';path=/;max-age=2592000;SameSite=Lax';if(key==='web'){location.href='/admin';return}const r=await call('/api/auth/device/approve',{key,token:tok});if(r.ok){document.getElementById('form').innerHTML='<h2>✅ 授权成功</h2><p>回到终端，设备会自动连接。</p><p><a href="/admin">打开管理面板 →</a></p>';document.getElementById('reg').style.display='none'}else alert(r.error)}
+async function finish(tok){localStorage.setItem('dn_token',tok);document.cookie='dn_token='+encodeURIComponent(tok)+';path=/;max-age=2592000;SameSite=Lax';const redir=new URLSearchParams(location.search).get('redirect');if(redir&&redir.startsWith('/')){location.href=redir;return}if(isWeb){location.href='/admin';return}const r=await call('/api/auth/device/approve',{key,token:tok});if(r.ok){document.getElementById('form').innerHTML='<h2>✅ 授权成功</h2><p>回到终端，设备会自动连接。</p><p><a href="/admin">打开管理面板 →</a></p>';document.getElementById('reg').style.display='none'}else alert(r.error)}
 async function submit(){const r=await call('/api/auth/login',{email:document.getElementById('email').value,password:document.getElementById('password').value});if(r.ok)await finish(r.token);else document.getElementById('err').textContent=r.error}
 async function register(){const r=await call('/api/auth/register',{email:document.getElementById('remail').value,display_name:document.getElementById('rname').value,password:document.getElementById('rpass').value});if(r.ok)await finish(r.token);else document.getElementById('rerr').textContent=r.error}
 function showRegister(){document.getElementById('form').style.display='none';document.getElementById('reg').style.display='block'}
@@ -253,8 +263,9 @@ function showLogin(){document.getElementById('reg').style.display='none';documen
       }
       if (path === '/api/invites/list' && method === 'GET') {
         const netId = url.searchParams.get('network_id') || '';
-        const rows = await env.DB.prepare('SELECT code,network_id,expires_at,used_at FROM invites WHERE created_by=? AND network_id=? ORDER BY expires_at DESC LIMIT 50')
-          .bind(user.id, netId).all();
+        const rows = netId
+          ? await env.DB.prepare('SELECT code,network_id,expires_at,used_at FROM invites WHERE created_by=? AND network_id=? ORDER BY expires_at DESC LIMIT 50').bind(user.id, netId).all()
+          : await env.DB.prepare('SELECT code,network_id,expires_at,used_at FROM invites WHERE created_by=? ORDER BY expires_at DESC LIMIT 50').bind(user.id).all();
         return json({ ok: true, invites: rows.results || [] });
       }
 
