@@ -65,6 +65,10 @@ body{padding-bottom:84px}
     <div class="m3-card"><h3><span class="lead">${icon('devices',20)}</span>设备</h3><div id="devices"></div></div>
   </div>
   <div class="m3-tab" id="tab-networks">
+    <div class="m3-card"><h3><span class="lead">${icon('add',20)}</span>创建网络</h3>
+      <div class="m3-field"><label>网络名称</label><input class="m3-input" id="netname" placeholder="例如：我的家庭网"></div>
+      <button class="m3-btn" style="width:100%;margin-top:12px" onclick="newNet()">${icon('add',18)}创建网络</button>
+    </div>
     <div class="m3-card"><h3><span class="lead">${icon('network',20)}</span>我的网络</h3><div id="nets"></div></div>
   </div>
   <div class="m3-tab" id="tab-invites">
@@ -105,7 +109,11 @@ function toast(m){const t=document.getElementById('toast');t.textContent=m;t.sty
 function mTab(name,btn){document.querySelectorAll('.m3-tab').forEach(x=>x.classList.remove('show'));document.getElementById('tab-'+name).classList.add('show');document.querySelectorAll('.m3-nav-bottom button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active')}
 function showAuth(){document.getElementById('auth').classList.add('show');document.getElementById('main').classList.remove('show');document.querySelector('.m3-nav-bottom').style.display='none'}
 function showMain(){document.getElementById('auth').classList.remove('show');document.getElementById('main').classList.add('show');document.querySelector('.m3-nav-bottom').style.display='flex'}
-if(!TOK){showAuth()}else{showMain();refresh()}
+async function validToken(t){
+  if(!t)return false;
+  try{const r=await fetch('/api/me',{headers:{'Authorization':'Bearer '+t}});const d=await r.json();return !!(d.ok&&d.user)}catch(e){return false}
+}
+if(!TOK){showAuth()}else{validToken(TOK).then(ok=>{if(!ok){TOK='';if(NATIVE)Native.logout();showAuth()}else{showMain();refresh()}})}
 function browserLogin(){
   if(NATIVE){Native.openBrowser(location.origin+'/login?key=mobile');return}
   location.href='/login?key=mobile';
@@ -115,7 +123,9 @@ function saveToken(){
   TOK=v;if(NATIVE)Native.saveToken(v,'');else localStorage.setItem('dn_token',v);
   showMain();refresh();
 }
-function doLogout(){TOK='';if(NATIVE)Native.logout();else localStorage.removeItem('dn_token');showAuth()}
+function doLogout(){TOK='';if(NATIVE)Native.logout();else{localStorage.removeItem('dn_token');document.cookie='dn_token=;path=/;max-age=0'}showAuth()}
+async function newNet(){const name=document.getElementById('netname').value.trim();if(!name)return toast('请输入网络名称');
+  const r=await api('/api/networks','POST',{name});if(r.ok){document.getElementById('netname').value='';toast('网络已创建')}else toast(r.error);refresh()}
 function setVpn(on){vpnOn=on;document.getElementById('sw').classList.toggle('on',on);
   document.getElementById('vpn-state').textContent=on?'已连接 · 虚拟网卡运行中':'未连接';}
 function toggleVpn(){
@@ -149,11 +159,15 @@ async function refresh(){
   const iv=await api('/api/invites/list');
   if(iv.ok)document.getElementById('invites').innerHTML=(iv.invites||[]).map(i=>
     '<div class="m3-row" style="padding:10px 0;border-bottom:1px solid var(--md-sys-color-outline-variant)"><span class="mono" style="flex:1">'+esc(i.code)+'</span>'+
-    '<button class="m3-btn outlined sm" onclick="copyInv(\\''+i.code+'\\')">复制</button></div>').join('');
+    '<button class="m3-btn outlined sm" onclick="copyInv(\\''+location.origin+'/invite/'+i.code+'\\')">复制</button></div>').join('');
 }
-function copyInv(c){const u=location.origin+'/invite/'+c;if(NATIVE){Native.toast('邀请链接：'+u);Native.saveInvite(u)}toast('邀请链接已生成')}
+function copyInv(u){
+  try{navigator.clipboard.writeText(u)}catch(e){}
+  if(NATIVE){Native.saveInvite(u);Native.toast('邀请链接已复制')}
+  toast('邀请链接已复制');
+}
 async function newInvite(){const nid=document.getElementById('invnet').value;if(!nid)return toast('请先创建网络');
-  const r=await api('/api/invites','POST',{network_id:nid});if(r.ok)copyInv(r.code);else toast(r.error);refresh()}
+  const r=await api('/api/invites','POST',{network_id:nid});if(r.ok)copyInv(r.invite_url);else toast(r.error);refresh()}
 setInterval(()=>{if(TOK)refresh()},10000);
 </script></body></html>`;
 }
