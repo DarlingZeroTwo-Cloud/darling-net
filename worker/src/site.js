@@ -121,6 +121,53 @@ chmod +x darling-net
 echo "==> 运行: darling-net login   （需 root/TUN 权限以创建虚拟网卡）"
 `;
 
+export const INSTALL_PS1 = `# darling-net Windows 一键安装脚本 (PowerShell, 以管理员身份运行)
+# 所有下载经 Cloudflare 加速
+$ErrorActionPreference = 'Stop'
+$GH = 'https://gh.darling02.de5.net'
+$REPO = 'DarlingZeroTwo-Cloud/darling-net'
+$DIR = "$env:USERPROFILE\\opt\\darling-net"
+New-Item -ItemType Directory -Force -Path $DIR | Out-Null
+Set-Location $DIR
+
+Write-Host '==> 下载 darling-net 客户端与 EasyTier Windows 核心（CF 加速）'
+$files = @{
+  'darling_net_ctl.py' = "$GH/raw/$REPO/main/darling_net_ctl.py"
+  'darling-net.bat'    = "$GH/raw/$REPO/main/windows/darling-net.bat"
+  'easytier.zip'       = "$GH/$REPO/releases/latest/download/easytier-windows-x86_64-v2.7.2.zip"
+}
+foreach ($name in $files.Keys) {
+  try {
+    Invoke-WebRequest -Uri $files[$name] -OutFile $name -UseBasicParsing
+    Write-Host "  OK  $name"
+  } catch { Write-Host "  SKIP $name : $($_.Exception.Message)" }
+}
+if (Test-Path easytier.zip) { Expand-Archive -Path easytier.zip -DestinationPath . -Force }
+
+# 加入 PATH
+$bin = "$DIR\\bin"
+New-Item -ItemType Directory -Force -Path $bin | Out-Null
+foreach ($f in @('easytier-core.exe','easytier-cli.exe')) {
+  if (Test-Path $f) { Copy-Item $f "$bin\\$f" -Force }
+}
+if (Test-Path 'darling-net.bat') { Copy-Item 'darling-net.bat' "$bin\\darling-net.bat" -Force }
+$env:Path = "$bin;$env:Path"
+[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','User') + ";$bin", 'User')
+
+# 安装为开机自启计划任务（无需登录即可运行，SYSTEM 权限创建 TUN 网卡）
+$task = 'darling-net'
+$action = New-ScheduledTaskAction -Execute "$bin\\easytier-core.exe" -Argument '--network-name darling-net --network-secret darling-free-net --peers tcp://183.66.27.22:39409 --dhcp'
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+Start-ScheduledTask -TaskName $task
+
+Write-Host ''
+Write-Host '==> 安装完成。运行 darling-net login 在浏览器授权。'
+Write-Host '==> 管理面板: https://net.darling02.de5.net/admin'
+`;
+
 export function downloadsPage() {
   return shell('下载 / 安装 — darling-net', `
   <section style="border:0"><h2>下载与安装</h2><p class="sub">所有 GitHub 资源均经 Cloudflare 加速，国内直连下载。</p>
@@ -132,6 +179,9 @@ export function downloadsPage() {
       <p style="margin-top:12px"><a class="btn" href="${GH}/${REPO}/releases/latest" target="_blank">获取最新发行版 →</a></p></div>
     <div class="card"><h3>🤖 Android 客户端</h3><p>Android 安装脚本与 EasyTier Android 包同样经 CF 加速。</p>
       <pre style="margin-top:12px"><code>curl -fsSL https://net.darling02.de5.net/install-android.sh | bash</code></pre></div>
+     <div class="card"><h3>🪟 Windows 一键安装</h3><p>管理员 PowerShell 一条命令，自动下载核心、安装开机自启计划任务（SYSTEM 权限建 TUN）。</p>
+      <pre style="margin-top:12px"><code>irm https://net.darling02.de5.net/install.ps1 | iex</code></pre>
+      <p style="margin-top:10px"><a href="/install.ps1">直接查看脚本</a></p></div>
   </div>
   <div class="card"><h3>⚡ Cloudflare GitHub 加速代理</h3><p>任何 <code>github.com/${REPO}/...</code> 路径把域名换成 <code>gh.darling02.de5.net</code> 即可加速：</p>
   <pre><code># 原始 GitHub 链接
@@ -151,3 +201,4 @@ https://gh.darling02.de5.net/raw/${REPO}/main/README.md</code></pre>
   }).catch(()=>{document.getElementById('rel').textContent='发行版列表加载失败，请直接访问 GitHub 加速链接。'});
   </script></section>`);
 }
+
