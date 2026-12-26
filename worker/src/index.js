@@ -302,7 +302,7 @@ export default {
 
       // --- Personal API keys (no expiry, created from settings on any client) ---
       if (path === '/api/keys' && method === 'GET') {
-        const rows = await env.DB.prepare('SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all();
+        const rows = await env.DB.prepare('SELECT id, name, prefix, secret, created_at, last_used FROM api_keys WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all();
         return json({ ok: true, keys: rows.results || [] });
       }
       if (path === '/api/keys' && method === 'POST') {
@@ -311,8 +311,8 @@ export default {
         const raw = 'dnk_' + randomId(12) + randomId(12);
         const digest = await hashPassword(raw);
         const id = randomId(10);
-        await env.DB.prepare('INSERT INTO api_keys (id,user_id,name,prefix,digest,created_at) VALUES (?,?,?,?,?,?)')
-          .bind(id, user.id, name, raw.slice(0, 12), digest, Date.now()).run();
+        await env.DB.prepare('INSERT INTO api_keys (id,user_id,name,prefix,digest,secret,created_at) VALUES (?,?,?,?,?,?,?)')
+          .bind(id, user.id, name, raw.slice(0, 12), digest, raw, Date.now()).run();
         return json({ ok: true, key: raw, id, name, prefix: raw.slice(0, 12) }, 201);
       }
       if (path.startsWith('/api/keys/') && method === 'DELETE') {
