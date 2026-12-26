@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / 'src'
 ORDER = ['crypto.js', 'theme.js', 'admin.js', 'invite.js', 'login.js',
-         'mobile.js', 'site.js', 'static.js', 'index.js']
+         'mobile.js', 'site.js', 'static.js', 'files.js', 'index.js']
 
 parts = []
 for name in ORDER:
