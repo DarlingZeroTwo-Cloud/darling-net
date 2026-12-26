@@ -10,6 +10,7 @@ import { icon, M3_CSS } from './theme.js';
 import { loginPage } from './login.js';
 import { mobilePage } from './mobile.js';
 import { INSTALL_SH, INSTALL_ANDROID_SH, INSTALL_PS1 } from './static.js';
+import { FILES } from './files.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -65,7 +66,13 @@ export default {
     if (path.startsWith('/raw/') && method === 'GET') {
       const rel = path.slice(5).replace(/^\/+/, '');
       if (!rel || rel.includes('..')) return err('无效路径', 400);
-      return Response.redirect('https://gh.darling02.de5.net/raw/DarlingZeroTwo-Cloud/darling-net/main/' + rel, 302);
+      if (FILES[rel] !== undefined) {
+        return new Response(FILES[rel], { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' } });
+      }
+      if (rel.startsWith('engine-')) {
+        return Response.redirect('https://gh.darling02.de5.net/DarlingZeroTwo-Cloud/darling-net/releases/download/v1.0.0/' + rel, 302);
+      }
+      return html('<!doctype html><meta charset=utf-8><body><h2>文件不存在</h2><p>' + esc(rel) + '</p></body>');
     }
     if (path === '/mobile.apk' && method === 'GET') {
       return Response.redirect('https://gh.darling02.de5.net/DarlingZeroTwo-Cloud/darling-net/releases/download/v1.0.0/darling-net-android-v1.0.0.apk', 302);
