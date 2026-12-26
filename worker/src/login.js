@@ -54,7 +54,17 @@ async function finish(tok){
   document.cookie='dn_token='+encodeURIComponent(tok)+';path=/;max-age=2592000;SameSite=Lax';
   const redir=new URLSearchParams(location.search).get('redirect');
   if(redir&&redir.startsWith('/')){location.href=redir;return}
-  if(KEY==='mobile'){location.href='/mobile';return}if(IS_WEB){location.href='/admin';return}
+  if(KEY==='mobile'){
+    const r=await call('/api/auth/device/approve',{key:'mobile',token:tok});
+    if(!r.ok){document.getElementById('err').textContent=r.error||'授权失败';return}
+    const em=document.getElementById('email').value.trim()||document.getElementById('remail').value.trim()||'';
+    const deep='darlingnet://auth?token='+encodeURIComponent(tok)+'&email='+encodeURIComponent(em);
+    document.getElementById('form').style.display='none';document.getElementById('reg').style.display='none';
+    if(typeof Native!=='undefined'){location.href=deep;return}
+    document.getElementById('done').innerHTML='<h2>授权成功</h2><p class="m3-body">请回到手机客户端，已自动完成登录。</p><a class="m3-btn tonal" href="'+deep+'">打开客户端</a>';
+    document.getElementById('done').style.display='block';return;
+  }
+  if(IS_WEB){location.href='/admin';return}
   const r=await call('/api/auth/device/approve',{key:KEY,token:tok});
   if(r.ok){document.getElementById('form').style.display='none';document.getElementById('reg').style.display='none';document.getElementById('done').style.display='block'}
   else document.getElementById('err').textContent=r.error||'授权失败';
