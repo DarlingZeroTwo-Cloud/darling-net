@@ -4,6 +4,7 @@ $GH = 'https://gh.darling02.de5.net'
 $RAW = 'https://net.darling02.de5.net/raw'
 $REPO = 'DarlingZeroTwo-Cloud/darling-net'
 $DIR = "$env:USERPROFILE\opt\darling-net"
+$env:DARLING_NET_CONFIG = "$env:USERPROFILE\.config\darling-net"
 New-Item -ItemType Directory -Force -Path "$DIR\daemon" | Out-Null
 $PORTAL = 'https://net.darling02.de5.net'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -35,7 +36,7 @@ $env:Path = "$DIR;$env:Path"
 python "%~dp0darling_net_ctl.py" %*
 "@ | Set-Content -Path "$DIR\darling-net.cmd" -Encoding ASCII
 Unregister-ScheduledTask -TaskName 'darling-net' -Confirm:$false -ErrorAction SilentlyContinue
-Register-ScheduledTask -TaskName 'darling-net' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest | Out-Null
+Register-ScheduledTask -TaskName 'darling-net' -Action $action -Trigger $trigger -Settings $settings -User "$env:USERNAME" -RunLevel Highest | Out-Null
 Start-ScheduledTask -TaskName 'darling-net'
 Write-Host "==> 完成。运行: darling-net login" -ForegroundColor Green
 Write-Host "    管理面板: $PORTAL/admin"
