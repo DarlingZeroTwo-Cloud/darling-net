@@ -24,7 +24,7 @@ WIN = os.name == "nt"
 CORE = Path(__file__).resolve().parent / ("easytier-core.exe" if WIN else "easytier-core")
 
 PORTAL = os.environ.get("DARLING_PORTAL", "https://net.darling02.de5.net")
-BASE = Path.home() / ".config" / "darling-net"
+BASE = Path(os.environ.get("DARLING_NET_CONFIG") or (Path.home() / ".config" / "darling-net"))
 PROFILES = BASE / "profiles"
 ACTIVE = BASE / "active"
 CLI = Path(__file__).resolve().parent / ("easytier-cli.exe" if WIN else "easytier-cli")
@@ -102,7 +102,7 @@ def _sync_daemon() -> None:
     p = _load_profile(name)
     state = dict(p)
     state["profile"] = name
-    state_path = Path.home() / ".config" / "darling-net" / "state.json"
+    state_path = BASE / "state.json"
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2))
     _svc("restart")
 
