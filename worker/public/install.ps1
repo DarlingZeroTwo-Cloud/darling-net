@@ -1,0 +1,32 @@
+# darling-net Windows 一键安装脚本 (管理员 PowerShell)
+$ErrorActionPreference = 'Stop'
+$GH = 'https://gh.darling02.de5.net'
+$REPO = 'DarlingZeroTwo-Cloud/darling-net'
+$DIR = "$env:USERPROFILE\opt\darling-net"
+$PORTAL = 'https://net.darling02.de5.net'
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Write-Host "请用管理员身份运行 PowerShell" -ForegroundColor Red; exit 1
+}
+New-Item -ItemType Directory -Force -Path $DIR | Out-Null
+Set-Location $DIR
+Write-Host "==> 下载核心程序"
+$zip = "$DIR\core.zip"
+try { Invoke-WebRequest -Uri "$GH/$REPO/releases/download/v1.0.0/engine-windows-x86_64.zip" -OutFile $zip -UseBasicParsing } catch {
+  try { Invoke-WebRequest -Uri "$GH/$REPO/releases/latest/download/engine-windows-x86_64.zip" -OutFile $zip -UseBasicParsing } catch {}
+}
+if (Test-Path $zip) { Expand-Archive -Path $zip -DestinationPath $DIR -Force }
+Invoke-WebRequest -Uri "$GH/raw/$REPO/main/darling_net_ctl.py" -OutFile "$DIR\darling_net_ctl.py" -UseBasicParsing
+$py = Get-Command python -ErrorAction SilentlyContinue
+if (-not $py) { Write-Host "请先安装 Python 3.10+" -ForegroundColor Red; exit 1 }
+Write-Host "==> 创建开机自启任务"
+$action = New-ScheduledTaskAction -Execute 'python.exe' -Argument "`"$DIR\darling_net_ctl.py`" daemon" -WorkingDirectory $DIR
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+if (-not [Environment]::GetEnvironmentVariable('DARLING_PORTAL','Machine')) {
+  [Environment]::SetEnvironmentVariable('DARLING_PORTAL',$PORTAL,'Machine')
+}
+Unregister-ScheduledTask -TaskName 'darling-net' -Confirm:$false -ErrorAction SilentlyContinue
+Register-ScheduledTask -TaskName 'darling-net' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest | Out-Null
+Start-ScheduledTask -TaskName 'darling-net'
+Write-Host "==> 完成。运行: darling-net login" -ForegroundColor Green
+Write-Host "    管理面板: $PORTAL/admin"
