@@ -13,3 +13,8 @@ RELAY_NODES = "tcp://183.66.27.22:39409"
 
 # Secrets to set via `wrangler secret put`:
 #   JWT_SECRET  — random 32+ byte secret for session tokens
+
+
+[[kv_namespaces]]
+binding = "ASSETS"
+id = "16485852bfe14a81a385fc0314caf291"
