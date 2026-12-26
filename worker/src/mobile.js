@@ -82,9 +82,15 @@ body{padding-bottom:84px}
     <div class="m3-card"><h3><span class="lead">${icon('person',20)}</span>账号</h3>
       <p class="m3-body" id="account-info"></p>
       <div class="m3-row" style="margin-top:18px">
-        <button class="m3-btn tonal" onclick="Native.openBrowser(location.origin+'/admin')">${icon('launch',16)}网页管理</button>
+        <button class="m3-btn tonal" onclick="openAdmin()">${icon('launch',16)}网页管理</button>
         <button class="m3-btn outlined" onclick="doLogout()">${icon('logout',16)}退出登录</button>
       </div>
+    </div>
+    <div class="m3-card"><h3><span class="lead">${icon('key',20)}</span>访问密钥</h3>
+      <p class="m3-body" style="margin:0 0 12px">密钥长期有效，可随时复制和撤销，供客户端与脚本使用。</p>
+      <div class="m3-field"><label>密钥名称</label><input class="m3-input" id="keyname" placeholder="例如：我的手机"></div>
+      <button class="m3-btn" style="width:100%;margin-top:12px" onclick="createKey()">${icon('add',18)}创建密钥</button>
+      <div id="keys" style="margin-top:16px"></div>
     </div>
     <div class="m3-card"><h3><span class="lead">${icon('settings',20)}</span>关于</h3>
       <p class="m3-body">darling-net 1.0.0 · 免费虚拟组网<br>所有连接由本机加密直连，不保存聊天与浏览记录。</p></div>
@@ -115,20 +121,22 @@ async function validToken(t){
 }
 if(!TOK){showAuth()}else{validToken(TOK).then(ok=>{if(!ok){TOK='';if(NATIVE)Native.logout();showAuth()}else{showMain();refresh()}})}
 function browserLogin(){
-  if(NATIVE){Native.openBrowser(location.origin+'/login?key=mobile');return}
   location.href='/login?key=mobile';
 }
 function saveToken(){
   const v=document.getElementById('tok').value.trim();if(!v)return toast('请输入令牌');
-  TOK=v;if(NATIVE)Native.saveToken(v,'');else localStorage.setItem('dn_token',v);
-  showMain();refresh();
+  validToken(v).then(ok=>{
+    if(!ok){toast('令牌无效或已过期，请重新获取');return}
+    TOK=v;if(NATIVE)Native.saveToken(v,'');else localStorage.setItem('dn_token',v);
+    showMain();refresh();
+  });
 }
 function doLogout(){TOK='';if(NATIVE)Native.logout();else{localStorage.removeItem('dn_token');document.cookie='dn_token=;path=/;max-age=0'}showAuth()}
+function openAdmin(){location.href='/admin'}
+function copyText(s){try{navigator.clipboard.writeText(s);toast('已复制')}catch(e){toast(s)}}
 async function createKey(){const name=document.getElementById('keyname').value.trim();const r=await api('/api/keys','POST',{name});
   if(!r.ok)return toast(r.error);document.getElementById('keyname').value='';
-  try{navigator.clipboard.writeText(r.key)}catch(e){}
-  if(NATIVE)Native.saveInvite(r.key);
-  alert('新密钥已生成（仅显示一次）：\n'+r.key+'\n\n已复制到剪贴板');refresh()}
+  copyText(r.key);toast('密钥已创建并复制');refresh()}
 async function revokeKey(id){if(!confirm('撤销该密钥？'))return;const r=await api('/api/keys/'+encodeURIComponent(id),'DELETE');toast(r.ok?'已撤销':r.error);refresh()}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function newNet(){const name=document.getElementById('netname').value.trim();if(!name)return toast('请输入网络名称');
@@ -163,10 +171,14 @@ async function refresh(){
     const sel=document.getElementById('invnet');sel.innerHTML=ns.networks.map(n=>'<option value="'+n.id+'">'+esc(n.name)+'</option>').join('');
   }
   const me=await api('/api/me');if(me.ok)document.getElementById('account-info').textContent=me.user.email;
+  const ks=await api('/api/keys');
+  if(ks.ok)document.getElementById('keys').innerHTML=(ks.keys||[]).length
+    ? ks.keys.map(k=>'<div class="m3-row" style="padding:10px 0;border-bottom:1px solid var(--md-sys-color-outline-variant)"><div style="flex:1;min-width:0"><b>'+esc(k.name)+'</b><div class="m3-code" style="margin:4px 0;font-size:11px;word-break:break-all">'+esc(k.secret||k.prefix+'••••')+'</div></div><div style="display:flex;gap:6px"><button class="m3-btn outlined sm" onclick="copyText('+JSON.stringify(k.secret||'')+')">复制</button><button class="m3-btn text sm" onclick="revokeKey('+esc(k.id)+')">撤销</button></div></div>').join('')
+    : '<div class="m3-empty">暂无密钥</div>';
   const iv=await api('/api/invites/list');
   if(iv.ok)document.getElementById('invites').innerHTML=(iv.invites||[]).map(i=>
     '<div class="m3-row" style="padding:10px 0;border-bottom:1px solid var(--md-sys-color-outline-variant)"><span class="mono" style="flex:1">'+esc(i.code)+'</span>'+
-    '<button class="m3-btn outlined sm" onclick="copyInv(\\''+location.origin+'/invite/'+i.code+'\\')">复制</button></div>').join('');
+    '<button class="m3-btn outlined sm" onclick="copyInv('+location.origin+'/invite/'+i.code+')">复制</button></div>').join('');
 }
 function copyInv(u){
   try{navigator.clipboard.writeText(u)}catch(e){}
