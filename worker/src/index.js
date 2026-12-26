@@ -4,6 +4,7 @@
 
 import { hashPassword, verifyPassword, signToken, verifyToken, randomId } from './crypto.js';
 import { adminPage } from './admin.js';
+import { homePage, downloadsPage, INSTALL_SH, INSTALL_ANDROID_SH } from './site.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -40,10 +41,33 @@ export default {
     const method = req.method;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
+    if (path === '/' && method === 'GET') {
+      return html(homePage());
+    }
+    if (path === '/downloads' && method === 'GET') {
+      return html(downloadsPage());
+    }
+    if (path === '/install.sh' && method === 'GET') {
+      return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8' } });
+    }
+    if (path === '/install-android.sh' && method === 'GET') {
+      return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/x-shellscript; charset=utf-8' } });
+    }
+    if (path === '/install.sh' && method === 'GET') {
+      return new Response(INSTALL_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
+    if (path === '/install-android.sh' && method === 'GET') {
+      return new Response(INSTALL_ANDROID_SH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+    }
     if (path === '/admin' && method === 'GET') {
+      const hdr = req.headers.get('Authorization') || '';
+      const cookieTok = (req.headers.get('Cookie') || '').match(/dn_token=([^;]+)/)?.[1] || '';
+      const t = hdr.startsWith('Bearer ') ? hdr.slice(7) : cookieTok;
+      const claims = t ? await verifyToken(t, env.JWT_SECRET) : null;
+      if (!claims) return Response.redirect(new URL('/login?key=web', req.url).toString(), 302);
       return html(adminPage());
     }
-    if (path === '/' || path === '/health') {
+    if (path === '/health') {
       return json({ ok: true, service: 'darling-net', version: '2.0.0', mode: 'control-plane' });
     }
     if (path === '/api/config') {
@@ -58,9 +82,11 @@ export default {
     // CLI runs `darling-net login` -> prints login URL with key; user opens browser.
     if (path === '/login' && method === 'GET') {
       const key = url.searchParams.get('key') || '';
-      const sess = key ? await env.DB.prepare('SELECT * FROM auth_sessions WHERE key=?').bind(key).first() : null;
-      if (!sess) return html('<h2>链接已失效</h2><p>请重新运行 darling-net login</p>');
-      if (sess.status === 'done') return html('<h2>✅ 已授权</h2><p>可以回到终端，设备会自动连接。</p>');
+      const isWeb = key === 'web' || !key;
+      const sess = (!isWeb && key) ? await env.DB.prepare('SELECT * FROM auth_sessions WHERE key=?').bind(key).first() : null;
+      if (!isWeb && !sess) return html('<!doctype html><html lang="zh"><meta charset="utf-8"><body style="font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:40px"><h2>链接已失效</h2><p>请重新运行 darling-net login</p><p><a style="color:#60a5fa" href="/admin">打开管理面板</a></p></body></html>');
+      const deviceName = sess?.device_name || '';
+      if (sess && sess.status === 'done') return html('<h2>✅ 已授权</h2><p>可以回到终端，设备会自动连接。</p>');
       return html(`<!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>登录 darling-net</title>
@@ -71,7 +97,7 @@ input,button{width:100%;padding:11px;margin:8px 0;border-radius:8px;border:1px s
 button{background:#2563eb;border:0;cursor:pointer;font-weight:600}button:hover{background:#1d4ed8}
 a{color:#60a5fa}.err{color:#f87171;font-size:13px}</style>
 <div class="box"><h1>🔐 登录 darling-net</h1>
-<p>授权设备 <b>${esc(sess.device_name || '新设备')}</b> 加入你的组网</p>
+<p>授权设备 <b>${esc(deviceName || '新设备')}</b> 加入你的组网</p>
 <div id="form"><input id="email" placeholder="邮箱" type="email" autocomplete="username">
 <input id="password" placeholder="密码" type="password" autocomplete="current-password">
 <div class="err" id="err"></div>
@@ -86,7 +112,7 @@ a{color:#60a5fa}.err{color:#f87171;font-size:13px}</style>
 <script>
 const key=${JSON.stringify(key)};
 async function call(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
-async function finish(tok){localStorage.setItem('dn_token',tok);const r=await call('/api/auth/device/approve',{key,token:tok});if(r.ok){document.getElementById('form').innerHTML='<h2>✅ 授权成功</h2><p>回到终端，设备会自动连接。</p><p><a href="/admin">打开管理面板 →</a></p>';document.getElementById('reg').style.display='none'}else alert(r.error)}
+async function finish(tok){localStorage.setItem('dn_token',tok);document.cookie='dn_token='+encodeURIComponent(tok)+';path=/;max-age=2592000;SameSite=Lax';if(key==='web'){location.href='/admin';return}const r=await call('/api/auth/device/approve',{key,token:tok});if(r.ok){document.getElementById('form').innerHTML='<h2>✅ 授权成功</h2><p>回到终端，设备会自动连接。</p><p><a href="/admin">打开管理面板 →</a></p>';document.getElementById('reg').style.display='none'}else alert(r.error)}
 async function submit(){const r=await call('/api/auth/login',{email:document.getElementById('email').value,password:document.getElementById('password').value});if(r.ok)await finish(r.token);else document.getElementById('err').textContent=r.error}
 async function register(){const r=await call('/api/auth/register',{email:document.getElementById('remail').value,display_name:document.getElementById('rname').value,password:document.getElementById('rpass').value});if(r.ok)await finish(r.token);else document.getElementById('rerr').textContent=r.error}
 function showRegister(){document.getElementById('form').style.display='none';document.getElementById('reg').style.display='block'}
@@ -293,3 +319,5 @@ function showLogin(){document.getElementById('reg').style.display='none';documen
     }
   },
 };
+
+// Additional raw download endpoints served from this Worker (CF-accelerated)
