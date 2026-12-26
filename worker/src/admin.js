@@ -1,6 +1,7 @@
 import { icon, M3_CSS } from './theme.js';
 
 
+
 // Material 3 admin console
 export function adminPage() {
   return `<!doctype html><html lang="zh"><head><meta charset="utf-8">
@@ -67,6 +68,12 @@ export function adminPage() {
   </div>
 
   <div class="m3-tab" id="tab-settings">
+    <div class="m3-card" style="margin-bottom:16px"><h3><span class="lead">${icon('key', 20)}</span>访问密钥</h3>
+      <p class="m3-body">密钥长期有效，可用于登录客户端、脚本与自动化调用，等价于账号权限。</p>
+      <div class="m3-field"><label>密钥名称</label><input class="m3-input" id="keyname" placeholder="例如：电脑 / 手机 / 服务器"></div>
+      <button class="m3-btn" style="margin-top:12px" onclick="createKey()">${icon('add',18)}创建密钥</button>
+      <div id="keys" style="margin-top:16px"></div>
+    </div>
     <div class="m3-card" style="margin-bottom:16px"><h3><span class="lead">${icon('terminal', 20)}</span>客户端命令</h3>
       <pre class="m3-code"><code>darling-net login        # 浏览器授权登录
 darling-net add          # 添加账号
@@ -113,6 +120,10 @@ async function load(){
     const peers=(x.peers||[]).map(p=>'<div>⇄ <b>'+esc(p.hostname)+'</b> · ↓'+fmt(p.rx_bytes)+' ↑'+fmt(p.tx_bytes)+' · '+esc(p.lat_ms||'-')+'ms · '+esc(p.proto||'-')+'</div>').join('');
     return '<tr><td><span class="m3-dot '+(x.online?'on':'off')+'"></span><b>'+esc(x.node_name)+'</b></td><td class="mono">'+(x.virtual_ip?'<span class="m3-chip">'+esc(x.virtual_ip)+'</span>':'-')+'</td><td>'+(x.online?'<span class="m3-chip success">在线</span>':'<span class="m3-chip outlined">离线</span>')+'</td><td class="mono">'+esc((x.network_id||'').slice(0,14))+'</td><td class="mono">'+fmt(x.rx_bytes)+'</td><td class="mono">'+fmt(x.tx_bytes)+'</td><td>'+ago(x.last_seen)+'</td><td>'+(peers||'<span style="color:var(--md-sys-color-outline)">暂无对端</span>')+'</td><td><button class="m3-btn text sm" onclick="removeDevice(\\''+esc(x.id)+'\\')" title="移除">'+'${icon("trash",16)}'+'</button></td></tr>';
   }).join('');
+  const ks=await api('/api/keys');
+  document.getElementById('keys').innerHTML=(ks.keys||[]).length
+    ? ks.keys.map(k=>'<div class="m3-row"><div><b>'+esc(k.name)+'</b><div class="m3-sub">'+esc(k.prefix)+'•••• · '+new Date(k.created_at).toLocaleString('zh-CN')+(k.last_used?' · 最近使用 '+new Date(k.last_used).toLocaleString('zh-CN'):' · 未使用')+'</div></div><button class="m3-btn outlined sm" onclick="revokeKey(\\''+esc(k.id)+'\\')">撤销</button></div>').join('')
+    : '<p class="m3-body">暂无密钥</p>';
   const ns=await api('/api/networks');
   if(ns.ok){
     document.getElementById('s-nets').innerHTML=ns.networks.length+' <small>个</small>';
@@ -126,6 +137,12 @@ async function load(){
     document.getElementById('invites').innerHTML=(iv.invites||[]).length?iv.invites.map(i=>'<div class="m3-row" style="padding:12px 0;border-bottom:1px solid var(--md-sys-color-outline-variant)"><div class="mono" style="flex:1">'+esc(i.code)+'</div><span class="m3-chip '+(i.used_at?'outlined':'success')+'">'+(i.used_at?'已使用':'有效')+'</span><button class="m3-btn outlined sm" onclick="copyText(\\''+location.origin+'/invite/'+i.code+'\\')">'+'${icon("copy",15)}复制链接'+'</button><button class="m3-btn text sm" onclick="revokeInvite(\\''+i.code+'\\')">'+'${icon("trash",16)}'+'</button></div>').join(''):'<div class="m3-empty">暂无邀请码</div>';
   }
 }
+async function createKey(){const name=document.getElementById('keyname').value.trim();const r=await api('/api/keys','POST',{name});if(!r.ok)return toast(r.error);
+  document.getElementById('keyname').value='';
+  const box=document.createElement('div');box.className='m3-card';box.style.cssText='margin-top:12px;border:2px solid #6750a4';
+  box.innerHTML='<b>新密钥已生成（仅显示一次，请妥善保存）</b><div class="m3-code" style="margin:10px 0;word-break:break-all">'+esc(r.key)+'</div><button class="m3-btn sm" onclick="copyText('+JSON.stringify(r.key)+')">复制密钥</button>';
+  document.getElementById('keys').prepend(box);toast('密钥已创建');load()}
+async function revokeKey(id){if(!confirm('撤销该密钥？使用它的客户端将立即失效。'))return;const r=await api('/api/keys/'+encodeURIComponent(id),'DELETE');toast(r.ok?'已撤销':r.error);load()}
 async function copyText(s){try{await navigator.clipboard.writeText(s);toast('已复制：'+s)}catch{toast(s)}}
 async function createNet(){const name=document.getElementById('netname').value.trim();if(!name)return toast('请输入网络名称');const r=await api('/api/networks','POST',{name});toast(r.ok?'网络已创建':r.error);document.getElementById('netname').value='';load()}
 async function createInvite(){const nid=document.getElementById('invnet').value;if(!nid)return toast('请先创建网络');const r=await api('/api/invites','POST',{network_id:nid});if(r.ok)copyText(r.invite_url);else toast(r.error);load()}
