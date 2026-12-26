@@ -124,6 +124,13 @@ function saveToken(){
   showMain();refresh();
 }
 function doLogout(){TOK='';if(NATIVE)Native.logout();else{localStorage.removeItem('dn_token');document.cookie='dn_token=;path=/;max-age=0'}showAuth()}
+async function createKey(){const name=document.getElementById('keyname').value.trim();const r=await api('/api/keys','POST',{name});
+  if(!r.ok)return toast(r.error);document.getElementById('keyname').value='';
+  try{navigator.clipboard.writeText(r.key)}catch(e){}
+  if(NATIVE)Native.saveInvite(r.key);
+  alert('新密钥已生成（仅显示一次）：\n'+r.key+'\n\n已复制到剪贴板');refresh()}
+async function revokeKey(id){if(!confirm('撤销该密钥？'))return;const r=await api('/api/keys/'+encodeURIComponent(id),'DELETE');toast(r.ok?'已撤销':r.error);refresh()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function newNet(){const name=document.getElementById('netname').value.trim();if(!name)return toast('请输入网络名称');
   const r=await api('/api/networks','POST',{name});if(r.ok){document.getElementById('netname').value='';toast('网络已创建')}else toast(r.error);refresh()}
 function setVpn(on){vpnOn=on;document.getElementById('sw').classList.toggle('on',on);
