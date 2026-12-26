@@ -231,6 +231,37 @@ def cmd_accounts() -> None:
         print(f"{mark} {name:16s} {email}")
 
 
+def cmd_list() -> None:
+    """Tailscale `tailscale list`: show all devices in the network."""
+    st = _load_profile(_active())
+    if not st:
+        print("未登录，运行 darling-net login")
+        return
+    try:
+        d = _api("/api/admin/overview", token=st.get("token"))
+    except Exception as e:
+        print("获取设备列表失败:", e)
+        return
+    if not d.get("ok"):
+        print("获取设备列表失败:", d.get("error"))
+        return
+    print(f"在线设备 {d['online_count']} 台  ↓{d['total_rx']}B  ↑{d['total_tx']}B")
+    print(f"{'机器名':<22}{'虚拟IP':<20}{'状态':<8}{'接收':<12}{'发送':<12}")
+    for x in d.get("devices", []):
+        print(f"{x.get('node_name') or '-':<22}{x.get('virtual_ip') or '-':<20}"
+              f"{'在线' if x.get('online') else '离线':<8}{x.get('rx_bytes',0):<12}{x.get('tx_bytes',0):<12}")
+
+
+def cmd_web() -> None:
+    """Tailscale `tailscale web`: open the admin console."""
+    cmd_admin()
+
+
+def cmd_ip() -> None:
+    """Tailscale `tailscale ip`: print virtual IP address."""
+    cmd_status()
+
+
 def cmd_admin() -> None:
     url = PORTAL + "/admin"
     print(url)
@@ -252,6 +283,9 @@ def main() -> None:
         "down": cmd_down,
         "admin": cmd_admin,
         "accounts": cmd_accounts,
+        "list": cmd_list,
+        "web": cmd_web,
+        "ip": cmd_ip,
     }
     if cmd in cmds:
         cmds[cmd]()
