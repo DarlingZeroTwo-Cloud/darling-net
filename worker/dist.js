@@ -918,7 +918,22 @@ const worker = {
       return html('<!doctype html><meta charset=utf-8><body><h2>文件不存在</h2><p>' + esc(rel) + '</p></body>');
     }
     if (path === '/mobile.apk' && method === 'GET') {
-      return Response.redirect('https://github.com/DarlingZeroTwo-Cloud/darling-net/releases/download/v1.0.0/darling-net-android-v1.0.0.apk', 302);
+      const cacheKey = new Request('https://apk.darling.local/v1.0.0.apk');
+      const cached = await caches.default.match(cacheKey);
+      if (cached) return cached;
+      const a = await env.ASSETS.get('apk-0', 'arrayBuffer');
+      const b = await env.ASSETS.get('apk-1', 'arrayBuffer');
+      const buf = new Uint8Array(a.byteLength + b.byteLength);
+      buf.set(new Uint8Array(a), 0);
+      buf.set(new Uint8Array(b), a.byteLength);
+      const resp = new Response(buf, { headers: {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': 'attachment; filename="darling-net-android-v1.0.0.apk"',
+        'Content-Length': String(buf.byteLength),
+        'Cache-Control': 'public, max-age=86400'
+      }});
+      ctx.waitUntil(caches.default.put(cacheKey, resp.clone()));
+      return resp;
     }
     if (path === '/mobile' && method === 'GET') {
       return html(mobilePage());
