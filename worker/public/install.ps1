@@ -1,6 +1,7 @@
 # darling-net Windows 一键安装脚本 (管理员 PowerShell)
 $ErrorActionPreference = 'Stop'
 $GH = 'https://gh.darling02.de5.net'
+$RAW = 'https://net.darling02.de5.net/raw'
 $REPO = 'DarlingZeroTwo-Cloud/darling-net'
 $DIR = "$env:USERPROFILE\opt\darling-net"
 New-Item -ItemType Directory -Force -Path "$DIR\daemon" | Out-Null
@@ -16,8 +17,8 @@ try { Invoke-WebRequest -Uri "$GH/$REPO/releases/download/v1.0.0/engine-windows-
   try { Invoke-WebRequest -Uri "$GH/$REPO/releases/latest/download/engine-windows-x86_64.zip" -OutFile $zip -UseBasicParsing } catch {}
 }
 if (Test-Path $zip) { Expand-Archive -Path $zip -DestinationPath $DIR -Force }
-Invoke-WebRequest -Uri "$GH/raw/$REPO/main/darling_net_ctl.py" -OutFile "$DIR\darling_net_ctl.py" -UseBasicParsing
-Invoke-WebRequest -Uri "$GH/raw/$REPO/main/daemon/daemon.py" -OutFile "$DIR\daemon\daemon.py" -UseBasicParsing
+Invoke-WebRequest -Uri "$RAW/darling_net_ctl.py" -OutFile "$DIR\darling_net_ctl.py" -UseBasicParsing
+Invoke-WebRequest -Uri "$RAW/daemon/daemon.py" -OutFile "$DIR\daemon\daemon.py" -UseBasicParsing
 $py = Get-Command python -ErrorAction SilentlyContinue
 if (-not $py) { Write-Host "请先安装 Python 3.10+" -ForegroundColor Red; exit 1 }
 Write-Host "==> 创建开机自启任务"
