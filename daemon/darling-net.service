@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/home/darling/opt/darling-net
-Environment=DARLING_PORTAL=https://darling-net-api.your-subdomain.workers.dev
-ExecStart=/home/darling/opt/darling-net/.venv/bin/python /home/darling/opt/darling-net/daemon/daemon.py
+Environment=DARLING_PORTAL=https://net.darling02.de5.net
+ExecStart=/usr/bin/python3 /home/darling/opt/darling-net/daemon/daemon.py
 Restart=always
 RestartSec=5
 
