@@ -46,6 +46,9 @@ export default {
     const method = req.method;
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
+    if (path === '/mobile' && method === 'GET' && url.searchParams.get('apk') === '1') {
+      return Response.redirect(new URL('/mobile.apk', req.url), 302);
+    }
     if (path === '/mobile.apk' && method === 'GET') {
       return Response.redirect('https://gh.darling02.de5.net/DarlingZeroTwo-Cloud/darling-net/releases/download/v1.0.0/darling-net-android-v1.0.0.apk', 302);
     }
