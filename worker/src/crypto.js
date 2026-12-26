@@ -27,7 +27,7 @@ export async function hashPassword(password, saltHex = null) {
   const salt = saltHex ? fromHex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256
+    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, key, 256
   );
   return `${toHex(salt)}:${toHex(bits)}`;
 }
@@ -40,7 +40,8 @@ export async function verifyPassword(password, stored) {
 }
 
 async function hmacKey(secret) {
-  return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const s = String(secret || 'darling-net-dev-only-change-me');
+  return crypto.subtle.importKey('raw', enc.encode(s), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
 export async function signToken(payload, secret, ttlSec = 60 * 60 * 24 * 90) {
