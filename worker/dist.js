@@ -633,6 +633,13 @@ body{padding-bottom:84px}
       <button class="m3-btn" style="width:100%;margin-top:12px" onclick="createKey()">${icon('add',18)}创建密钥</button>
       <div id="keys" style="margin-top:16px"></div>
     </div>
+    <div class="m3-card"><h3><span class="lead">${icon('settings',20)}</span>组网配置</h3>
+      <p class="m3-body">从账号自动获取网络名称、密钥与中继，生成可直接导入客户端的配置文件。</p>
+      <div id="netcfg" style="margin-top:12px"></div>
+      <button class="m3-btn" style="width:100%;margin-top:10px" onclick="loadConfig()">${icon('refresh',18)}获取配置</button>
+      <button class="m3-btn tonal" style="width:100%;margin-top:8px" onclick="copyConfig()">${icon('copy',18)}复制配置</button>
+      <button class="m3-btn outlined" style="width:100%;margin-top:8px" onclick="downloadConfig()">${icon('download',18)}下载 .toml</button>
+    </div>
     <div class="m3-card"><h3><span class="lead">${icon('settings',20)}</span>关于</h3>
       <p class="m3-body">darling-net 1.0.0 · 免费虚拟组网<br>所有连接由本机加密直连，不保存聊天与浏览记录。</p></div>
   </div>
@@ -728,6 +735,30 @@ function copyInv(u){
 }
 async function newInvite(){const nid=document.getElementById('invnet').value;if(!nid)return toast('请先创建网络');
   const r=await api('/api/invites','POST',{network_id:nid});if(r.ok)copyInv(r.invite_url);else toast(r.error);refresh()}
+let CACHED_CONFIG='';
+async function loadConfig(){
+  const nid=document.getElementById('invnet').value;
+  const r=await api('/api/config'+(nid?'?network_id='+encodeURIComponent(nid):''));
+  if(!r.ok){document.getElementById('netcfg').innerHTML='<div class="m3-empty">'+esc(r.error||'获取失败')+'</div>';return}
+  CACHED_CONFIG=r.toml;
+  document.getElementById('netcfg').innerHTML='<div class="m3-code" style="font-size:11px;max-height:180px;overflow:auto">'+esc(r.toml)+'</div>'+
+    '<div class="m3-body" style="margin-top:8px;font-size:12px">网络：'+esc(r.network_name)+' · 中继：'+(r.peers||[]).length+' 个</div>';
+  toast('配置已生成');
+}
+function copyConfig(){
+  if(!CACHED_CONFIG)return toast('请先获取配置');
+  try{navigator.clipboard.writeText(CACHED_CONFIG)}catch(e){}
+  if(NATIVE){Native.saveInvite(CACHED_CONFIG);Native.toast('配置已复制')}
+  toast('配置已复制');
+}
+function downloadConfig(){
+  if(!CACHED_CONFIG)return toast('请先获取配置');
+  const blob=new Blob([CACHED_CONFIG],{type:'application/octet-stream'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='darling-net.toml';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  toast('已下载 darling-net.toml');
+}
+loadConfig();
 setInterval(()=>{if(TOK)refresh()},10000);
 </script></body></html>`;
 }
@@ -1210,6 +1241,50 @@ const worker = {
         if (inv.created_by !== user.id) return err('无权撤销', 403);
         await env.DB.prepare('DELETE FROM invites WHERE code=?').bind(code).run();
         return json({ ok: true });
+      }
+
+      // --- Client connection profile (auto-generates TOML from account's network) ---
+      if (path === '/api/config' && method === 'GET') {
+        const netId = url.searchParams.get('network_id') || '';
+        let secret = '';
+        let name = '';
+        if (netId) {
+          const m = await env.DB.prepare('SELECT n.name, n.secret FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=? WHERE n.id=?').bind(user.id, netId).first();
+          if (m) { name = m.name; secret = m.secret; }
+        }
+        if (!secret) {
+          const m = await env.DB.prepare('SELECT n.id, n.name, n.secret FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=? ORDER BY m.created_at LIMIT 1').bind(user.id).first();
+          if (m) { name = m.name; secret = m.secret; }
+        }
+        if (!secret) {
+          const k = await env.DB.prepare('SELECT secret FROM api_keys WHERE user_id=? ORDER BY created_at DESC LIMIT 1').bind(user.id).first();
+          secret = k?.secret || '';
+          name = 'darling-net';
+        }
+        if (!secret) return err('还没有可用的网络或密钥，请先创建网络或访问密钥', 404);
+        const peers = (env.RELAY_NODES || '').split(',').map(s => s.trim()).filter(Boolean);
+        const toml = [
+          'dhcp = true',
+          'listeners = [',
+          '    "tcp://0.0.0.0:11010",',
+          '    "udp://0.0.0.0:11010",',
+          '    "wg://0.0.0.0:11011",',
+          '    "quic://0.0.0.0:11012",',
+          '    "ws://0.0.0.0:11011/",',
+          '    "faketcp://0.0.0.0:11013",',
+          ']',
+          'tcp_whitelist = []',
+          'udp_whitelist = []',
+          '',
+          '[network_identity]',
+          `network_name = ${JSON.stringify(name)}`,
+          `network_secret = ${JSON.stringify(secret)}`,
+          '',
+          ...peers.flatMap(uri => ['[[peer]]', `uri = ${JSON.stringify(uri)}`, '']),
+          '[flags]',
+          '',
+        ].join('\n');
+        return json({ ok: true, network_name: name, network_secret: secret, peers, toml });
       }
 
       return err('未找到接口', 404);
