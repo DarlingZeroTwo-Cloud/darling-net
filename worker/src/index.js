@@ -369,6 +369,50 @@ export default {
         return json({ ok: true });
       }
 
+      // --- Client connection profile (auto-generates TOML from account's network) ---
+      if (path === '/api/config' && method === 'GET') {
+        const netId = url.searchParams.get('network_id') || '';
+        let secret = '';
+        let name = '';
+        if (netId) {
+          const m = await env.DB.prepare('SELECT n.name, n.secret FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=? WHERE n.id=?').bind(user.id, netId).first();
+          if (m) { name = m.name; secret = m.secret; }
+        }
+        if (!secret) {
+          const m = await env.DB.prepare('SELECT n.id, n.name, n.secret FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=? ORDER BY m.created_at LIMIT 1').bind(user.id).first();
+          if (m) { name = m.name; secret = m.secret; }
+        }
+        if (!secret) {
+          const k = await env.DB.prepare('SELECT secret FROM api_keys WHERE user_id=? ORDER BY created_at DESC LIMIT 1').bind(user.id).first();
+          secret = k?.secret || '';
+          name = 'darling-net';
+        }
+        if (!secret) return err('还没有可用的网络或密钥，请先创建网络或访问密钥', 404);
+        const peers = (env.RELAY_NODES || '').split(',').map(s => s.trim()).filter(Boolean);
+        const toml = [
+          'dhcp = true',
+          'listeners = [',
+          '    "tcp://0.0.0.0:11010",',
+          '    "udp://0.0.0.0:11010",',
+          '    "wg://0.0.0.0:11011",',
+          '    "quic://0.0.0.0:11012",',
+          '    "ws://0.0.0.0:11011/",',
+          '    "faketcp://0.0.0.0:11013",',
+          ']',
+          'tcp_whitelist = []',
+          'udp_whitelist = []',
+          '',
+          '[network_identity]',
+          `network_name = ${JSON.stringify(name)}`,
+          `network_secret = ${JSON.stringify(secret)}`,
+          '',
+          ...peers.flatMap(uri => ['[[peer]]', `uri = ${JSON.stringify(uri)}`, '']),
+          '[flags]',
+          '',
+        ].join('\n');
+        return json({ ok: true, network_name: name, network_secret: secret, peers, toml });
+      }
+
       return err('未找到接口', 404);
     } catch (e) {
       return err('服务器错误: ' + String(e?.message || e), 500);
