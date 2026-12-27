@@ -75,7 +75,7 @@ export default {
       return html('<!doctype html><meta charset=utf-8><body><h2>文件不存在</h2><p>' + esc(rel) + '</p></body>');
     }
     if (path === '/mobile.apk' && method === 'GET') {
-      const cacheKey = new Request('https://apk.darling.local/v1.0.0.apk');
+      const cacheKey = new Request('https://apk.darling.local/v1.0.3.apk?t=1798346577');
       const cached = await caches.default.match(cacheKey);
       if (cached) return cached;
       const a = await env.ASSETS.get('apk-0', 'arrayBuffer');
@@ -289,6 +289,16 @@ export default {
           total_rx: devices.reduce((a, d) => a + (d.rx_bytes || 0), 0),
           total_tx: devices.reduce((a, d) => a + (d.tx_bytes || 0), 0),
         });
+      }
+      if (path === '/api/admin/devices' && method === 'GET') {
+        const nets = await env.DB.prepare(`SELECT n.id FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=?`).bind(user.id).all();
+        const ids = (nets.results || []).map(n => n.id);
+        let devices = [];
+        if (ids.length) {
+          const ph = ids.map(() => '?').join(',');
+          devices = (await env.DB.prepare(`SELECT * FROM devices WHERE network_id IN (${ph}) ORDER BY last_seen DESC`).bind(...ids).all()).results || [];
+        }
+        return json({ ok: true, devices });
       }
       if (path === '/api/status' && method === 'GET') {
         const nets = await env.DB.prepare(`SELECT n.id FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=?`).bind(user.id).all();
