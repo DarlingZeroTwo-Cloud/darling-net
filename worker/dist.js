@@ -508,14 +508,13 @@ async function finish(tok){
   const redir=new URLSearchParams(location.search).get('redirect');
   if(redir&&redir.startsWith('/')){location.href=redir;return}
   if(KEY==='mobile'){
-    const r=await call('/api/auth/device/approve',{key:'mobile',token:tok});
-    if(!r.ok){document.getElementById('err').textContent=r.error||'授权失败';return}
     const em=document.getElementById('email').value.trim()||document.getElementById('remail').value.trim()||'';
     const deep='darlingnet://auth?token='+encodeURIComponent(tok)+'&email='+encodeURIComponent(em);
     document.getElementById('form').style.display='none';document.getElementById('reg').style.display='none';
-    if(typeof Native!=='undefined'){location.href=deep;return}
     document.getElementById('done').innerHTML='<h2>授权成功</h2><p class="m3-body">请回到手机客户端，已自动完成登录。</p><a class="m3-btn tonal" href="'+deep+'">打开客户端</a>';
-    document.getElementById('done').style.display='block';return;
+    document.getElementById('done').style.display='block';
+    location.href=deep;
+    return;
   }
   if(IS_WEB){location.href='/admin';return}
   const r=await call('/api/auth/device/approve',{key:KEY,token:tok});
@@ -526,7 +525,12 @@ async function submit(){
   const e=document.getElementById('err');e.textContent='';
   try{
     const r=await call('/api/auth/login',{email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});
-    if(r.ok)await finish(r.token);else e.textContent=r.error||'登录失败';
+    if(r.ok)await finish(r.token);
+    else{
+      e.textContent=(r.error||'登录失败')+' · 若尚未注册，请点下方「立即注册」';
+      document.getElementById('err').style.cursor='pointer';
+      document.getElementById('err').onclick=showRegister;
+    }
   }catch(err){e.textContent='网络错误：'+err.message}
 }
 async function register(){
@@ -637,7 +641,8 @@ body{padding-bottom:84px}
       <p class="m3-body">从账号自动获取网络名称、密钥与中继，生成可直接导入客户端的配置文件。</p>
       <div id="netcfg" style="margin-top:12px"></div>
       <button class="m3-btn" style="width:100%;margin-top:10px" onclick="loadConfig()">${icon('refresh',18)}获取配置</button>
-      <button class="m3-btn tonal" style="width:100%;margin-top:8px" onclick="copyConfig()">${icon('copy',18)}复制配置</button>
+      <button class="m3-btn tonal" style="width:100%;margin-top:8px" onclick="applyConfig()">${icon('check',18)}导入并启用</button>
+      <button class="m3-btn outlined" style="width:100%;margin-top:8px" onclick="copyConfig()">${icon('copy',18)}复制配置</button>
       <button class="m3-btn outlined" style="width:100%;margin-top:8px" onclick="downloadConfig()">${icon('download',18)}下载 .toml</button>
     </div>
     <div class="m3-card"><h3><span class="lead">${icon('settings',20)}</span>关于</h3>
@@ -757,6 +762,24 @@ function downloadConfig(){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='darling-net.toml';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   toast('已下载 darling-net.toml');
+}
+async function applyConfig(){
+  if(!CACHED_CONFIG){return toast('请先获取配置')}
+  const NATIVE=!!window.Native;
+  let cfg=CACHED_CONFIG;
+  if(NATIVE){
+    try{
+      const r=await window.__TAURI_INTERNALS__.invoke('parse_network_config',{input:cfg});
+      if(r){cfg=typeof r==='string'?r:JSON.stringify(r)}
+    }catch(e){}
+    try{
+      await window.__TAURI_INTERNALS__.invoke('save_network_config',{networkConfig:cfg});
+      toast('配置已导入核心，请在应用内启用网络');
+      return;
+    }catch(e){}
+  }
+  copyConfig();
+  toast('已复制配置，请导入应用');
 }
 loadConfig();
 setInterval(()=>{if(TOK)refresh()},10000);
@@ -949,7 +972,7 @@ const worker = {
       return html('<!doctype html><meta charset=utf-8><body><h2>文件不存在</h2><p>' + esc(rel) + '</p></body>');
     }
     if (path === '/mobile.apk' && method === 'GET') {
-      const cacheKey = new Request('https://apk.darling.local/v1.0.0.apk');
+      const cacheKey = new Request('https://apk.darling.local/v1.0.3.apk?t=1798346577');
       const cached = await caches.default.match(cacheKey);
       if (cached) return cached;
       const a = await env.ASSETS.get('apk-0', 'arrayBuffer');
@@ -1163,6 +1186,16 @@ const worker = {
           total_rx: devices.reduce((a, d) => a + (d.rx_bytes || 0), 0),
           total_tx: devices.reduce((a, d) => a + (d.tx_bytes || 0), 0),
         });
+      }
+      if (path === '/api/admin/devices' && method === 'GET') {
+        const nets = await env.DB.prepare(`SELECT n.id FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=?`).bind(user.id).all();
+        const ids = (nets.results || []).map(n => n.id);
+        let devices = [];
+        if (ids.length) {
+          const ph = ids.map(() => '?').join(',');
+          devices = (await env.DB.prepare(`SELECT * FROM devices WHERE network_id IN (${ph}) ORDER BY last_seen DESC`).bind(...ids).all()).results || [];
+        }
+        return json({ ok: true, devices });
       }
       if (path === '/api/status' && method === 'GET') {
         const nets = await env.DB.prepare(`SELECT n.id FROM networks n JOIN members m ON m.network_id=n.id AND m.user_id=?`).bind(user.id).all();
